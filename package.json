@@ -9,8 +9,8 @@
     "migrate": "pnpm --filter @durable/engine migrate",
     "demo": "tsx packages/demo/src/run-demo.ts",
     "chaos": "tsx scripts/chaos.ts",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm -r test",
+    "typecheck": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm -r typecheck",
     "lint": "biome check .",
     "format": "biome format --write ."
   },
