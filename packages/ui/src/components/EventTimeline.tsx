@@ -16,6 +16,67 @@ function getEventBadgeVariant(type: string) {
   return "default" as const;
 }
 
+interface EventTimelineRowProps {
+  event: RunEvent;
+  isSelected: boolean;
+  onSelectEvent: (event: RunEvent) => void;
+  diffStepsMap: Map<string, EffectDiffItem>;
+  virtualize: boolean;
+}
+
+const EventTimelineRow = memo(function EventTimelineRow({
+  event,
+  isSelected,
+  onSelectEvent,
+  diffStepsMap,
+  virtualize,
+}: EventTimelineRowProps) {
+  const p = (event.payload ?? {}) as Record<string, unknown>;
+  const stepName = (p.name as string | undefined) || (p.stepName as string | undefined);
+  const matchingDiff = stepName ? diffStepsMap.get(stepName) : undefined;
+  const isReused = matchingDiff?.reusedFromParent ?? Boolean(p.reusedFromParent);
+  const isInputChanged = matchingDiff?.inputChangedFromParent ?? Boolean(p.inputChangedFromParent);
+  const isMock = p.resultSource === "mock";
+
+  return (
+    <button
+      type="button"
+      data-testid={`event-item-${event.seq}`}
+      onClick={() => onSelectEvent(event)}
+      style={
+        virtualize ? { contentVisibility: "auto", containIntrinsicSize: "auto 48px" } : undefined
+      }
+      className={`w-full p-2 border text-left cursor-pointer transition-colors event-item-animated flex items-center justify-between ${
+        isSelected
+          ? "bg-[var(--bg-subtle)] border-[var(--ink-primary)] font-bold"
+          : "bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-[var(--ink-secondary)] w-7 tabular-nums">#{event.seq}</span>
+        <div className="flex flex-col">
+          <div className="flex items-center gap-1.5">
+            <Badge variant={getEventBadgeVariant(event.type)}>{event.type}</Badge>
+            {stepName && (
+              <span className="text-xs text-[var(--ink-primary)] font-medium">{stepName}</span>
+            )}
+          </div>
+          {(isReused || isInputChanged || isMock) && (
+            <div className="flex items-center gap-1.5 mt-0.5">
+              {isReused && <Badge variant="cyan">reusedFromParent</Badge>}
+              {isInputChanged && <Badge variant="warning">inputChangedFromParent</Badge>}
+              {isMock && <Badge variant="shadow">mock</Badge>}
+            </div>
+          )}
+        </div>
+      </div>
+      <span className="text-xs text-[var(--ink-secondary)] tabular-nums">
+        {formatDate(event.createdAt, { timeOnly: true })}
+      </span>
+    </button>
+  );
+});
+
 interface EventTimelineProps {
   events: RunEvent[];
   selectedSeq: number | null;
@@ -51,8 +112,16 @@ export const EventTimeline = memo(function EventTimeline({
     return Array.from(set).sort();
   }, [events]);
 
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    typeFilter !== "all" ||
+    shadowOnly ||
+    inputChangedOnly ||
+    failuresOnly;
+
   // Filtered events based on search and filters
   const filteredEvents = useMemo(() => {
+    if (!hasActiveFilters) return events;
     return events.filter((ev) => {
       const p = (ev.payload ?? {}) as Record<string, unknown>;
       const stepName = (
@@ -111,12 +180,28 @@ export const EventTimeline = memo(function EventTimeline({
 
       return true;
     });
-  }, [events, searchQuery, typeFilter, shadowOnly, inputChangedOnly, failuresOnly, diffStepsMap]);
+  }, [
+    events,
+    hasActiveFilters,
+    searchQuery,
+    typeFilter,
+    shadowOnly,
+    inputChangedOnly,
+    failuresOnly,
+    diffStepsMap,
+  ]);
 
   useEffect(() => {
-    if (filteredEvents.length === 0 || isReducedMotion() || !containerRef.current) return;
+    // Skip JS stagger on large streams (>50) so initial mount stays below frame budget
+    if (
+      filteredEvents.length === 0 ||
+      filteredEvents.length > 50 ||
+      isReducedMotion() ||
+      !containerRef.current
+    ) {
+      return;
+    }
     const items = containerRef.current.querySelectorAll('[data-testid^="event-item-"]');
-    // Only stagger-animate the initial viewport batch so 500+ event streams stay responsive
     const visibleItems = Array.from(items).slice(0, 30);
     if (visibleItems.length > 0) {
       // Subtle stagger animation using anime.js v4
@@ -129,13 +214,6 @@ export const EventTimeline = memo(function EventTimeline({
       });
     }
   }, [filteredEvents.length]);
-
-  const hasActiveFilters =
-    searchQuery.trim() !== "" ||
-    typeFilter !== "all" ||
-    shadowOnly ||
-    inputChangedOnly ||
-    failuresOnly;
 
   const clearFilters = () => {
     setSearchQuery("");
@@ -271,63 +349,16 @@ export const EventTimeline = memo(function EventTimeline({
             )}
           </div>
         ) : (
-          filteredEvents.map((event) => {
-            const isSelected = selectedSeq === event.seq;
-            const p = (event.payload ?? {}) as Record<string, unknown>;
-            const stepName = (p.name as string | undefined) || (p.stepName as string | undefined);
-
-            const matchingDiff = stepName ? diffStepsMap.get(stepName) : undefined;
-
-            const isReused = matchingDiff?.reusedFromParent ?? Boolean(p.reusedFromParent);
-            const isInputChanged =
-              matchingDiff?.inputChangedFromParent ?? Boolean(p.inputChangedFromParent);
-            const isMock = p.resultSource === "mock";
-
-            return (
-              <button
-                type="button"
-                key={event.seq}
-                data-testid={`event-item-${event.seq}`}
-                onClick={() => onSelectEvent(event)}
-                style={
-                  filteredEvents.length > 50
-                    ? { contentVisibility: "auto", containIntrinsicSize: "auto 48px" }
-                    : undefined
-                }
-                className={`w-full p-2 border text-left cursor-pointer transition-colors event-item-animated flex items-center justify-between ${
-                  isSelected
-                    ? "bg-[var(--bg-subtle)] border-[var(--ink-primary)] font-bold"
-                    : "bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-[var(--ink-secondary)] w-7 tabular-nums">
-                    #{event.seq}
-                  </span>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant={getEventBadgeVariant(event.type)}>{event.type}</Badge>
-                      {stepName && (
-                        <span className="text-xs text-[var(--ink-primary)] font-medium">
-                          {stepName}
-                        </span>
-                      )}
-                    </div>
-                    {(isReused || isInputChanged || isMock) && (
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        {isReused && <Badge variant="cyan">reusedFromParent</Badge>}
-                        {isInputChanged && <Badge variant="warning">inputChangedFromParent</Badge>}
-                        {isMock && <Badge variant="shadow">mock</Badge>}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <span className="text-xs text-[var(--ink-secondary)] tabular-nums">
-                  {formatDate(event.createdAt, { timeOnly: true })}
-                </span>
-              </button>
-            );
-          })
+          filteredEvents.map((event) => (
+            <EventTimelineRow
+              key={event.seq}
+              event={event}
+              isSelected={selectedSeq === event.seq}
+              onSelectEvent={onSelectEvent}
+              diffStepsMap={diffStepsMap}
+              virtualize={filteredEvents.length > 50}
+            />
+          ))
         )}
       </div>
     </div>
