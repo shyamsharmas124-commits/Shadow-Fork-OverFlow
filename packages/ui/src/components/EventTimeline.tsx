@@ -96,6 +96,7 @@ export const EventTimeline = memo(function EventTimeline({
   const [shadowOnly, setShadowOnly] = useState<boolean>(false);
   const [inputChangedOnly, setInputChangedOnly] = useState<boolean>(false);
   const [failuresOnly, setFailuresOnly] = useState<boolean>(false);
+  const [renderedCount, setRenderedCount] = useState<number>(100);
 
   const diffStepsMap = useMemo(() => {
     const map = new Map<string, EffectDiffItem>();
@@ -190,6 +191,31 @@ export const EventTimeline = memo(function EventTimeline({
     failuresOnly,
     diffStepsMap,
   ]);
+
+  useEffect(() => {
+    if (filteredEvents.length <= 100) {
+      setRenderedCount(filteredEvents.length);
+      return;
+    }
+    setRenderedCount(100);
+    let rafId = 0;
+    const step = () => {
+      setRenderedCount((prev) => {
+        const next = Math.min(prev + 100, filteredEvents.length);
+        if (next < filteredEvents.length) {
+          rafId = requestAnimationFrame(step);
+        }
+        return next;
+      });
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [filteredEvents]);
+
+  const visibleEvents = useMemo(
+    () => (filteredEvents.length <= 100 ? filteredEvents : filteredEvents.slice(0, renderedCount)),
+    [filteredEvents, renderedCount],
+  );
 
   useEffect(() => {
     // Skip JS stagger on large streams (>50) so initial mount stays below frame budget
@@ -349,7 +375,7 @@ export const EventTimeline = memo(function EventTimeline({
             )}
           </div>
         ) : (
-          filteredEvents.map((event) => (
+          visibleEvents.map((event) => (
             <EventTimelineRow
               key={event.seq}
               event={event}
