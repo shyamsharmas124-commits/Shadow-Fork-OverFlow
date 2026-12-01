@@ -67,7 +67,7 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
               type="button"
               data-testid="fork-from-step-btn"
               onClick={() => onForkFromStep(event)}
-              className="flex items-center gap-1 text-[11px] text-[var(--ink-primary)] hover:text-white bg-[var(--bg-subtle)] hover:bg-[var(--accent)] border border-[var(--border-hairline)] px-2 py-0.5 cursor-pointer transition-colors"
+              className="flex items-center gap-1 text-xs text-[var(--ink-primary)] hover:text-white bg-[var(--bg-subtle)] hover:bg-[var(--accent)] border border-[var(--border-hairline)] px-2 py-0.5 cursor-pointer transition-colors"
             >
               <GitFork className="w-3 h-3" />
               Fork from this step
@@ -76,7 +76,7 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
           {isReused && <Badge variant="cyan">reusedFromParent</Badge>}
           {isInputChanged && <Badge variant="warning">inputChangedFromParent</Badge>}
           {isMock && <Badge variant="shadow">mock</Badge>}
-          <span className="text-[11px] text-[var(--ink-secondary)] tabular-nums">
+          <span className="text-xs text-[var(--ink-secondary)] tabular-nums">
             {formatDate(event.createdAt, { timeOnly: true })}
           </span>
         </div>
@@ -89,7 +89,7 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
           className="p-2 bg-[var(--status-running-bg)] border border-[var(--status-running-border)] text-[var(--status-running-fg)] flex items-start gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="flex flex-col gap-0.5 text-[11px]">
+          <div className="flex flex-col gap-0.5 text-xs">
             <span className="font-bold">Provenance Warning:</span>
             <span>This result is from the original run and was produced from different input.</span>
           </div>
@@ -103,7 +103,7 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
           className="p-2.5 bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] flex items-start gap-2"
         >
           <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[var(--ink-primary)]" />
-          <div className="flex flex-col gap-0.5 text-[11px]">
+          <div className="flex flex-col gap-0.5 text-xs">
             <span className="font-bold">Mock Substitution:</span>
             <span>
               This effect used an injected mock. External calls from connectors are captured, not
@@ -120,12 +120,12 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
           className="p-3 border border-[var(--status-shadow-border)] bg-[var(--bg-subtle)] flex flex-col gap-2"
         >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[var(--ink-primary)] font-bold text-[11px] uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 text-[var(--ink-primary)] font-bold text-xs uppercase tracking-wider">
               <Send className="w-3.5 h-3.5 text-[var(--status-shadow-fg)]" />
               <span>What would have been sent</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <div className="flex items-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[10px]">
+              <div className="flex items-center border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[11px]">
                 <button
                   type="button"
                   data-testid="curl-shell-bash-btn"
@@ -155,11 +155,11 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
                 type="button"
                 data-testid="copy-what-would-have-sent-btn"
                 onClick={handleCopyCurl}
-                className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)] text-[10px] cursor-pointer"
+                className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)] text-[11px] cursor-pointer"
               >
                 {copiedCurl ? (
                   <>
-                    <Check className="w-3 h-3 text-[#1E5A36] dark:text-[#4EAD75]" /> Copied!
+                    <Check className="w-3 h-3 text-[var(--status-completed-fg)]" /> Copied!
                   </>
                 ) : (
                   <>
@@ -169,13 +169,13 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
               </button>
             </div>
           </div>
-          <pre className="p-2 bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[11px] overflow-x-auto whitespace-pre-wrap break-all text-[var(--ink-primary)]">
+          <pre className="p-2 bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-xs overflow-x-auto whitespace-pre-wrap break-all text-[var(--ink-primary)]">
             <code data-testid="what-would-have-been-sent-curl">{curlCommand}</code>
           </pre>
           {alterations.length > 0 && (
             <div
               data-testid="curl-alterations"
-              className="p-2 bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[10px] text-[var(--ink-secondary)]"
+              className="p-2 bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[11px] text-[var(--ink-secondary)]"
             >
               <div className="font-bold uppercase tracking-wider text-[var(--status-running-fg)] mb-1">
                 Exporter Alterations:
@@ -187,7 +187,7 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
               </ul>
             </div>
           )}
-          <span className="text-[10px] text-[var(--ink-muted)]">
+          <span className="text-[11px] text-[var(--ink-muted)]">
             Shadow effect intercepted. Real network mutation suppressed. Sensitive tokens redacted.
           </span>
         </div>
@@ -195,10 +195,10 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
 
       {stepDiff && (
         <div className="p-2.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs flex flex-col gap-1.5">
-          <div className="text-[var(--ink-secondary)] font-bold uppercase tracking-wider text-[10px]">
+          <div className="text-[var(--ink-secondary)] font-bold uppercase tracking-wider text-[11px]">
             Step Diff Metadata
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
+          <div className="grid grid-cols-2 gap-2 text-xs">
             <div>
               <span className="text-[var(--ink-muted)]">Step: </span>
               <span className="font-bold text-[var(--ink-primary)]">{stepDiff.stepName}</span> (occ{" "}
@@ -223,7 +223,7 @@ export function EventDetailPanel({ event, stepDiff, onForkFromStep }: EventDetai
       )}
 
       <div>
-        <div className="text-[10px] font-bold text-[var(--ink-secondary)] uppercase tracking-wider mb-1">
+        <div className="text-[11px] font-bold text-[var(--ink-secondary)] uppercase tracking-wider mb-1">
           Payload JSON
         </div>
         <pre className="p-2.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-mono text-[var(--ink-primary)] overflow-x-auto max-h-96 whitespace-pre-wrap break-all">

@@ -1,5 +1,5 @@
 import { Pause, Play, SkipForward } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { RunEvent } from "../types.js";
 
 interface TimelineScrubberProps {
@@ -8,7 +8,11 @@ interface TimelineScrubberProps {
   onSelectEvent: (event: RunEvent) => void;
 }
 
-export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: TimelineScrubberProps) {
+export const TimelineScrubber = memo(function TimelineScrubber({
+  events,
+  selectedSeq,
+  onSelectEvent,
+}: TimelineScrubberProps) {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
 
@@ -66,6 +70,27 @@ export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: Timelin
     };
   }, [sortedEvents, activeIndex]);
 
+  const sampledTicks = useMemo(() => {
+    const total = sortedEvents.length;
+    if (total === 0) return [];
+    const stride = total > 120 ? Math.ceil(total / 120) : 1;
+    const ticks: Array<{ ev: RunEvent; index: number }> = [];
+    for (let i = 0; i < total; i++) {
+      const ev = sortedEvents[i]!;
+      const isCritical =
+        ev.type === "RunFailed" ||
+        ev.type === "StepFailed" ||
+        ev.type === "ApprovalRequested" ||
+        ev.type === "ApprovalRejected" ||
+        i === 0 ||
+        i === total - 1;
+      if (stride === 1 || i % stride === 0 || isCritical) {
+        ticks.push({ ev, index: i });
+      }
+    }
+    return ticks;
+  }, [sortedEvents]);
+
   const handleStepForward = () => {
     if (activeIndex < sortedEvents.length - 1) {
       const next = sortedEvents[activeIndex + 1];
@@ -75,11 +100,11 @@ export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: Timelin
 
   const getTickColor = (type: string) => {
     if (type === "RunCompleted" || type === "StepCompleted" || type === "ApprovalGranted")
-      return "#1E5A36"; // Cedar Green
+      return "var(--status-completed-fg)";
     if (type === "RunFailed" || type === "StepFailed" || type === "ApprovalRejected")
-      return "#B91C1C"; // Chili
-    if (type === "ApprovalRequested" || type === "RunResumed") return "#92400E"; // Honey
-    return "#475569"; // Steel Grey
+      return "var(--status-failed-fg)";
+    if (type === "ApprovalRequested" || type === "RunResumed") return "var(--status-running-fg)";
+    return "var(--ink-muted)";
   };
 
   return (
@@ -89,10 +114,10 @@ export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: Timelin
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
             Timeline Scrubber
           </span>
-          <span className="text-[10px] text-[var(--ink-muted)]">
+          <span className="text-[11px] text-[var(--ink-muted)]">
             Seq {reconstructedState.seq} of {sortedEvents.length}
           </span>
         </div>
@@ -174,14 +199,14 @@ export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: Timelin
             }}
           />
 
-          {/* Event Ticks */}
-          {sortedEvents.map((ev, i) => (
+          {/* Event Ticks (sampled to <= 120 visual marks so large runs do not bloat the DOM) */}
+          {sampledTicks.map(({ ev, index }) => (
             <div
               key={ev.seq}
               title={`Seq #${ev.seq} (${ev.type})`}
               className="absolute top-1/2 -translate-y-1/2 w-1.5 h-3 cursor-pointer z-0"
               style={{
-                left: `calc(${(i / Math.max(sortedEvents.length - 1, 1)) * 100}% - 3px)`,
+                left: `calc(${(index / Math.max(sortedEvents.length - 1, 1)) * 100}% - 3px)`,
                 backgroundColor: getTickColor(ev.type),
               }}
             />
@@ -192,7 +217,7 @@ export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: Timelin
       {/* Reconstructed State Indicator */}
       <div
         data-testid="scrubber-reconstructed-state"
-        className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px]"
+        className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-xs"
       >
         <div className="flex items-center gap-2">
           <span className="font-bold text-[var(--ink-primary)]">
@@ -209,4 +234,4 @@ export function TimelineScrubber({ events, selectedSeq, onSelectEvent }: Timelin
       </div>
     </div>
   );
-}
+});

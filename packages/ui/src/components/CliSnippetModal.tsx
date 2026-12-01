@@ -1,6 +1,7 @@
 import { Check, Copy, Terminal, X } from "lucide-react";
 import { useState } from "react";
 import type { RunDetail } from "../types.js";
+import { useDialogA11y } from "../utils/useDialogA11y.js";
 
 interface CliSnippetModalProps {
   run: RunDetail;
@@ -9,6 +10,7 @@ interface CliSnippetModalProps {
 }
 
 export function CliSnippetModal({ run, isOpen, onClose }: CliSnippetModalProps) {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [copiedCurl, setCopiedCurl] = useState<boolean>(false);
   const [copiedCli, setCopiedCli] = useState<boolean>(false);
 
@@ -47,6 +49,7 @@ pnpm cli resume ${run.id}`;
 
   return (
     <div
+      ref={dialogRef}
       data-testid="cli-snippet-modal"
       role="dialog"
       aria-modal="true"
@@ -74,18 +77,18 @@ pnpm cli resume ${run.id}`;
         {/* cURL Snippet */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[var(--ink-secondary)] uppercase">
+            <span className="text-xs font-bold text-[var(--ink-secondary)] uppercase">
               cURL Command (HTTP Gateway)
             </span>
             <button
               type="button"
               data-testid="copy-curl-btn"
               onClick={() => copyToClipboard(curlSnippet, true)}
-              className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[11px] cursor-pointer"
+              className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-xs cursor-pointer"
             >
               {copiedCurl ? (
                 <>
-                  <Check className="w-3 h-3 text-[#1E5A36] dark:text-[#4EAD75]" /> Copied!
+                  <Check className="w-3 h-3 text-[var(--status-completed-fg)]" /> Copied!
                 </>
               ) : (
                 <>
@@ -100,7 +103,7 @@ pnpm cli resume ${run.id}`;
           >
             <code>{curlSnippet}</code>
           </pre>
-          <span className="text-[10px] text-[var(--ink-muted)]">
+          <span className="text-[11px] text-[var(--ink-muted)]">
             Note: Sensitive authentication tokens are replaced with placeholder &lt;YOUR_TOKEN&gt;.
           </span>
         </div>
@@ -108,18 +111,18 @@ pnpm cli resume ${run.id}`;
         {/* CLI Snippet */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[var(--ink-secondary)] uppercase">
+            <span className="text-xs font-bold text-[var(--ink-secondary)] uppercase">
               CLI Commands (Workspace Root)
             </span>
             <button
               type="button"
               data-testid="copy-cli-btn"
               onClick={() => copyToClipboard(cliSnippet, false)}
-              className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[11px] cursor-pointer"
+              className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-xs cursor-pointer"
             >
               {copiedCli ? (
                 <>
-                  <Check className="w-3 h-3 text-[#1E5A36] dark:text-[#4EAD75]" /> Copied!
+                  <Check className="w-3 h-3 text-[var(--status-completed-fg)]" /> Copied!
                 </>
               ) : (
                 <>

@@ -2,11 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Inspect durable workflow runs, approve gates, and shadow-fork executions before going live." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f8f5ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1e2024" media="(prefers-color-scheme: dark)" />
     <title>Durable Workflow Inspector</title>
+    <script>
+      // Apply the saved/system theme before first paint to avoid a light-theme flash.
+      (function () {
+        try {
+          var t = localStorage.getItem("durable_ui_theme");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          var r = document.documentElement;
+          r.setAttribute("data-theme", t);
+          if (t === "dark") r.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="min-h-screen">
+    <noscript>Durable Workflow Inspector requires JavaScript.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -12,8 +12,9 @@ import {
   SplitSquareVertical,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { getEffects, getRun, submitApprovalApi } from "../api.js";
+import { useApiToken } from "../auth.js";
 import type { RunEvent, RunSummary } from "../types.js";
 import { formatDate } from "../utils/date.js";
 import { Badge, ModeBadge, StatusBadge } from "./Badge.js";
@@ -33,9 +34,18 @@ interface RunDetailProps {
   onBack: () => void;
   onSelectRun: (id: string) => void;
   allRuns?: RunSummary[];
+  /** Polling interval in ms, or false to pause. Defaults to 5s. */
+  pollInterval?: number | false;
 }
 
-export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetailProps) {
+export const RunDetail = memo(function RunDetail({
+  runId,
+  onBack,
+  onSelectRun,
+  allRuns = [],
+  pollInterval = 5000,
+}: RunDetailProps) {
+  const apiToken = useApiToken();
   const [selectedEvent, setSelectedEvent] = useState<RunEvent | null>(null);
   const [isForkModalOpen, setIsForkModalOpen] = useState<boolean>(false);
   const [forkTargetEvent, setForkTargetEvent] = useState<RunEvent | null>(null);
@@ -56,7 +66,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
   } = useQuery({
     queryKey: ["run", runId],
     queryFn: () => getRun(runId),
-    refetchInterval: 5000,
+    refetchInterval: pollInterval,
   });
 
   const { data: effects } = useQuery({
@@ -84,7 +94,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
     try {
       setIsSubmittingDecision(true);
       setApprovalError(null);
-      await submitApprovalApi(runId, name, decision);
+      await submitApprovalApi(runId, name, decision, undefined, apiToken || undefined);
       await refetch();
     } catch (err) {
       setApprovalError(err instanceof Error ? err.message : String(err));
@@ -97,11 +107,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
     return (
       <div className="flex flex-col gap-4 font-mono text-xs">
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-          >
+          <button type="button" onClick={onBack} className="btn btn-ghost -ml-2.5">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Run Registry</span>
           </button>
@@ -113,8 +119,21 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
 
   if (runError || !run) {
     return (
-      <div className="p-4 text-xs font-mono text-[var(--status-failed-fg)] bg-[var(--status-failed-bg)] border border-[var(--status-failed-border)]">
-        Failed to load run {runId}: {String(runError)}
+      <div
+        role="alert"
+        className="p-4 flex flex-col items-start gap-3 text-xs text-[var(--status-failed-fg)] bg-[var(--status-failed-bg)] border border-[var(--status-failed-border)]"
+      >
+        <p>
+          Failed to load run {runId}: {String(runError)}
+        </p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => refetch()} className="btn">
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Try again
+          </button>
+          <button type="button" onClick={onBack} className="btn btn-ghost">
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Back to Run Registry
+          </button>
+        </div>
       </div>
     );
   }
@@ -146,7 +165,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
           type="button"
           onClick={onBack}
           data-testid="back-button"
-          className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+          className="btn btn-ghost -ml-2.5"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Run Registry</span>
@@ -158,7 +177,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
             type="button"
             data-testid="open-compare-btn"
             onClick={() => setIsCompareModalOpen(true)}
-            className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="btn"
             title="Compare with another run"
           >
             <GitCompare className="w-3.5 h-3.5" />
@@ -170,7 +189,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
             type="button"
             data-testid="open-snippets-btn"
             onClick={() => setIsCliModalOpen(true)}
-            className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="btn"
             title="cURL and CLI commands"
           >
             <Code className="w-3.5 h-3.5" />
@@ -182,7 +201,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
             type="button"
             data-testid="open-export-btn"
             onClick={() => setIsExportModalOpen(true)}
-            className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="btn"
             title="Export Redacted JSON & Permalink"
           >
             <Download className="w-3.5 h-3.5" />
@@ -197,11 +216,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
               setForkTargetEvent(activeEvent?.type === "StepCompleted" ? activeEvent : null);
               setIsForkModalOpen(true);
             }}
-            className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1 cursor-pointer ${
-              isForkModalOpen || pendingApprovals.length > 0
-                ? "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)]"
-                : "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] border border-transparent"
-            }`}
+            className={`btn transition-none ${isForkModalOpen || pendingApprovals.length > 0 ? "" : "btn-primary"}`}
           >
             <GitFork className="w-3.5 h-3.5" />
             Fork Run
@@ -211,7 +226,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
             type="button"
             data-testid="refresh-run-btn"
             onClick={() => refetch()}
-            className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="btn"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
@@ -239,7 +254,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
               at seq {run.forkedFromSeq}: effectful steps were not executed against live services
             </span>
           </div>
-          <p className="text-[11px] text-[var(--ink-secondary)] pl-6">
+          <p className="text-xs text-[var(--ink-secondary)] pl-6">
             Replay with overrides: state up to seq {run.forkedFromSeq} was seeded from parent
             history. External calls from connectors are captured, not sent; other egress paths may
             not be blocked (see README limits).
@@ -264,7 +279,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
                   </span>
                   <Badge variant="warning">Awaiting Decision</Badge>
                 </div>
-                <span className="text-[11px] opacity-90">
+                <span className="text-xs opacity-90">
                   Gate: {appr.name} (Seq {appr.seq})
                 </span>
               </div>
@@ -275,7 +290,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
                 data-testid={`approve-btn-${appr.name}`}
                 onClick={() => handleDecision(appr.name, "approve")}
                 disabled={isSubmittingDecision}
-                className="px-3 py-1 text-xs font-bold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] disabled:opacity-50 cursor-pointer border border-transparent flex items-center gap-1"
+                className="btn btn-primary"
               >
                 <Check className="w-3.5 h-3.5" /> Approve
               </button>
@@ -284,7 +299,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
                 data-testid={`reject-btn-${appr.name}`}
                 onClick={() => handleDecision(appr.name, "reject")}
                 disabled={isSubmittingDecision}
-                className="px-3 py-1 text-xs font-bold bg-[#B91C1C] dark:bg-[#F87171] text-white dark:text-[#321616] hover:opacity-90 disabled:opacity-50 cursor-pointer border border-transparent flex items-center gap-1"
+                className="btn btn-danger"
               >
                 <X className="w-3.5 h-3.5" /> Reject
               </button>
@@ -292,7 +307,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
           </div>
           {appr.payload !== undefined && appr.payload !== null && (
             <div className="mt-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider block mb-1 text-[var(--ink-secondary)]">
+              <span className="text-[11px] font-bold uppercase tracking-wider block mb-1 text-[var(--ink-secondary)]">
                 Approval Request Payload
               </span>
               <pre className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs text-[var(--ink-primary)] overflow-x-auto whitespace-pre-wrap break-all">
@@ -301,7 +316,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
             </div>
           )}
           {approvalError && (
-            <div className="text-[11px] text-[var(--status-failed-fg)] bg-[var(--status-failed-bg)] p-1.5 border border-[var(--status-failed-border)]">
+            <div className="text-xs text-[var(--status-failed-fg)] bg-[var(--status-failed-bg)] p-1.5 border border-[var(--status-failed-border)]">
               {approvalError}
             </div>
           )}
@@ -318,7 +333,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
             <StatusBadge status={run.status} />
             <ModeBadge mode={run.mode} />
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-[var(--ink-secondary)] tabular-nums">
+          <div className="flex items-center gap-3 text-xs text-[var(--ink-secondary)] tabular-nums">
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
               Duration:{" "}
@@ -328,7 +343,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2.5 border-t border-[var(--border-hairline)] text-[11px]">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2.5 border-t border-[var(--border-hairline)] text-xs">
           <div>
             <span className="text-[var(--ink-muted)]">Workflow: </span>
             <span className="font-bold text-[var(--ink-primary)]">{run.workflowType}</span>
@@ -401,7 +416,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
         /* Timeline & Detail Split */
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
+            <h2 className="text-xs font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
               Event Timeline ({run.events.length})
             </h2>
             <EventTimeline
@@ -413,7 +428,7 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
           </div>
 
           <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
+            <h2 className="text-xs font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
               Event Inspection & Details
             </h2>
             <EventDetailPanel
@@ -432,16 +447,16 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
       {run.tasks.length > 0 && (
         <div className="flex flex-col gap-2 p-3 border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
           <div className="flex items-center justify-between">
-            <h2 className="text-[11px] font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
+            <h2 className="text-xs font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
               Task State & Leases ({run.tasks.length})
             </h2>
-            <span className="text-[10px] text-[var(--ink-muted)]">
+            <span className="text-[11px] text-[var(--ink-muted)]">
               Idempotency Key derived: ${"{runId}"}:${"{stepName}"}:${"{occurrence}"}
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
-              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-secondary)] uppercase text-[10px] border-b border-[var(--border-hairline)]">
+              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-secondary)] uppercase text-[11px] border-b border-[var(--border-hairline)]">
                 <tr>
                   <th className="p-2 font-bold">Step Key</th>
                   <th className="p-2 font-bold">Status</th>
@@ -452,7 +467,15 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)] font-mono">
                 {run.tasks.map((task) => (
-                  <tr key={task.id} className="hover:bg-[var(--bg-hover)]">
+                  <tr
+                    key={task.id}
+                    className="hover:bg-[var(--bg-hover)]"
+                    style={
+                      run.tasks.length > 50
+                        ? { contentVisibility: "auto", containIntrinsicSize: "auto 33px" }
+                        : undefined
+                    }
+                  >
                     <td className="p-2 font-bold text-[var(--ink-primary)]">{task.stepKey}</td>
                     <td className="p-2">
                       <span className="capitalize">{task.status}</span>
@@ -507,4 +530,4 @@ export function RunDetail({ runId, onBack, onSelectRun, allRuns = [] }: RunDetai
       />
     </div>
   );
-}
+});

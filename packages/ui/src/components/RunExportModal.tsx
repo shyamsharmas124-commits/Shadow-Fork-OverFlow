@@ -2,6 +2,7 @@ import { Check, Copy, Download, FileJson, Link as LinkIcon, ShieldCheck, X } fro
 import { useEffect, useMemo, useState } from "react";
 import type { RunDetail, RunEvent } from "../types.js";
 import { redactSecretString } from "../utils/curl.js";
+import { useDialogA11y } from "../utils/useDialogA11y.js";
 
 interface RunExportModalProps {
   run: RunDetail | null;
@@ -22,6 +23,7 @@ async function computeSha256(text: string): Promise<string> {
 }
 
 export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExportModalProps) {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [sha256Hash, setSha256Hash] = useState<string>("");
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -95,6 +97,7 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
 
   return (
     <div
+      ref={dialogRef}
       data-testid="run-export-modal"
       role="dialog"
       aria-modal="true"
@@ -126,19 +129,19 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
           {/* Content Checksum */}
           <div className="p-3 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1E5A36] dark:text-[#4EAD75]" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--status-completed-fg)]" />
                 Content Checksum (SHA-256)
               </span>
-              <span className="text-[10px] text-[var(--ink-muted)]">Computed</span>
+              <span className="text-[11px] text-[var(--ink-muted)]">Computed</span>
             </div>
             <code
               data-testid="export-sha256-hash"
-              className="text-[11px] font-mono break-all text-[var(--ink-primary)] font-bold"
+              className="text-xs font-mono break-all text-[var(--ink-primary)] font-bold"
             >
               {sha256Hash || "Computing..."}
             </code>
-            <span className="text-[10px] text-[var(--ink-muted)]">
+            <span className="text-[11px] text-[var(--ink-muted)]">
               Unauthenticated SHA-256 checksum for payload verification during transfer. Does not
               prove origin authenticity.
             </span>
@@ -147,7 +150,7 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
           {/* Plain Permalink Section */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)] flex items-center gap-1">
                 <LinkIcon className="w-3.5 h-3.5" />
                 Event Permalink (Plain Hash Only &bull; Zero Secrets)
               </span>
@@ -155,11 +158,11 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
                 type="button"
                 data-testid="copy-permalink-btn"
                 onClick={handleCopyLink}
-                className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] cursor-pointer"
+                className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[11px] cursor-pointer"
               >
                 {copiedLink ? (
                   <>
-                    <Check className="w-3 h-3 text-[#1E5A36] dark:text-[#4EAD75]" /> Copied!
+                    <Check className="w-3 h-3 text-[var(--status-completed-fg)]" /> Copied!
                   </>
                 ) : (
                   <>
@@ -174,7 +177,7 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
             >
               <code>{permalinkUrl}</code>
             </pre>
-            <span className="text-[10px] text-[var(--ink-muted)]">
+            <span className="text-[11px] text-[var(--ink-muted)]">
               Permalinks use URI fragments (#event) exclusively. Tokens and API keys are never
               included.
             </span>
@@ -183,7 +186,7 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
           {/* Redacted JSON Preview */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
                 Redacted Run Trace JSON ({exportJsonString.length} bytes)
               </span>
               <div className="flex items-center gap-2">
@@ -191,11 +194,11 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
                   type="button"
                   data-testid="copy-export-json-btn"
                   onClick={handleCopyJson}
-                  className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] cursor-pointer"
+                  className="flex items-center gap-1 px-2 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[11px] cursor-pointer"
                 >
                   {copiedJson ? (
                     <>
-                      <Check className="w-3 h-3 text-[#1E5A36] dark:text-[#4EAD75]" /> Copied!
+                      <Check className="w-3 h-3 text-[var(--status-completed-fg)]" /> Copied!
                     </>
                   ) : (
                     <>
@@ -207,7 +210,7 @@ export function RunExportModal({ run, selectedEvent, isOpen, onClose }: RunExpor
                   type="button"
                   data-testid="download-export-json-btn"
                   onClick={handleDownload}
-                  className="flex items-center gap-1 px-2.5 py-0.5 border border-[var(--border-hairline)] bg-[var(--ink-primary)] text-[var(--paper)] hover:opacity-90 text-[10px] font-bold cursor-pointer"
+                  className="flex items-center gap-1 px-2.5 py-0.5 border border-[var(--border-hairline)] bg-[var(--ink-primary)] text-[var(--paper)] hover:opacity-90 text-[11px] font-bold cursor-pointer"
                 >
                   <Download className="w-3 h-3" /> Download .json
                 </button>

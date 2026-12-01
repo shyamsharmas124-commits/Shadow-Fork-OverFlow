@@ -1,10 +1,20 @@
 import { animate, stagger } from "animejs";
 import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { EffectDiffItem, RunEvent } from "../types.js";
 import { formatDate } from "../utils/date.js";
 import { isReducedMotion } from "../utils/motion.js";
 import { Badge } from "./Badge.js";
+
+function getEventBadgeVariant(type: string) {
+  if (type === "RunCompleted" || type === "ApprovalGranted") return "success" as const;
+  if (type === "RunFailed" || type === "StepFailed" || type === "ApprovalRejected")
+    return "danger" as const;
+  if (type === "EffectCaptured") return "shadow" as const;
+  if (type === "StepCompleted") return "cyan" as const;
+  if (type === "RunResumed" || type === "ApprovalRequested") return "warning" as const;
+  return "default" as const;
+}
 
 interface EventTimelineProps {
   events: RunEvent[];
@@ -13,7 +23,7 @@ interface EventTimelineProps {
   diffSteps?: EffectDiffItem[];
 }
 
-export function EventTimeline({
+export const EventTimeline = memo(function EventTimeline({
   events,
   selectedSeq,
   onSelectEvent,
@@ -25,6 +35,15 @@ export function EventTimeline({
   const [shadowOnly, setShadowOnly] = useState<boolean>(false);
   const [inputChangedOnly, setInputChangedOnly] = useState<boolean>(false);
   const [failuresOnly, setFailuresOnly] = useState<boolean>(false);
+
+  const diffStepsMap = useMemo(() => {
+    const map = new Map<string, EffectDiffItem>();
+    for (const s of diffSteps) {
+      map.set(s.stepName, s);
+      map.set(s.stepName.toLowerCase(), s);
+    }
+    return map;
+  }, [diffSteps]);
 
   // Available event types in current event list
   const availableTypes = useMemo(() => {
@@ -48,9 +67,7 @@ export function EventTimeline({
         return false;
       }
 
-      const matchingDiff = stepName
-        ? diffSteps.find((s) => s.stepName.toLowerCase() === stepName)
-        : undefined;
+      const matchingDiff = stepName ? diffStepsMap.get(stepName) : undefined;
 
       const isInputChanged =
         matchingDiff?.inputChangedFromParent ?? Boolean(p.inputChangedFromParent);
@@ -94,14 +111,16 @@ export function EventTimeline({
 
       return true;
     });
-  }, [events, searchQuery, typeFilter, shadowOnly, inputChangedOnly, failuresOnly, diffSteps]);
+  }, [events, searchQuery, typeFilter, shadowOnly, inputChangedOnly, failuresOnly, diffStepsMap]);
 
   useEffect(() => {
     if (filteredEvents.length === 0 || isReducedMotion() || !containerRef.current) return;
     const items = containerRef.current.querySelectorAll('[data-testid^="event-item-"]');
-    if (items.length > 0) {
+    // Only stagger-animate the initial viewport batch so 500+ event streams stay responsive
+    const visibleItems = Array.from(items).slice(0, 30);
+    if (visibleItems.length > 0) {
       // Subtle stagger animation using anime.js v4
-      animate(items, {
+      animate(visibleItems, {
         opacity: [0, 1],
         translateY: [4, 0],
         delay: stagger(15, { start: 0 }),
@@ -168,7 +187,7 @@ export function EventTimeline({
         </div>
 
         {/* Toggle Tags and Counter */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -211,7 +230,7 @@ export function EventTimeline({
           <div className="flex items-center gap-2">
             <span
               data-testid="event-matches-count"
-              className="text-[10px] text-[var(--ink-muted)] tabular-nums"
+              className="text-[11px] text-[var(--ink-muted)] tabular-nums"
             >
               Showing {filteredEvents.length} of {events.length}
             </span>
@@ -220,7 +239,7 @@ export function EventTimeline({
                 type="button"
                 data-testid="clear-event-filters-btn"
                 onClick={clearFilters}
-                className="flex items-center gap-0.5 text-[10px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline cursor-pointer"
+                className="flex items-center gap-0.5 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline cursor-pointer"
               >
                 <X className="w-2.5 h-2.5" /> Clear
               </button>
@@ -257,24 +276,12 @@ export function EventTimeline({
             const p = (event.payload ?? {}) as Record<string, unknown>;
             const stepName = (p.name as string | undefined) || (p.stepName as string | undefined);
 
-            const matchingDiff = stepName
-              ? diffSteps.find((s) => s.stepName === stepName)
-              : undefined;
+            const matchingDiff = stepName ? diffStepsMap.get(stepName) : undefined;
 
             const isReused = matchingDiff?.reusedFromParent ?? Boolean(p.reusedFromParent);
             const isInputChanged =
               matchingDiff?.inputChangedFromParent ?? Boolean(p.inputChangedFromParent);
             const isMock = p.resultSource === "mock";
-
-            const getBadgeVariant = (type: string) => {
-              if (type === "RunCompleted" || type === "ApprovalGranted") return "success";
-              if (type === "RunFailed" || type === "StepFailed" || type === "ApprovalRejected")
-                return "danger";
-              if (type === "EffectCaptured") return "shadow";
-              if (type === "StepCompleted") return "cyan";
-              if (type === "RunResumed" || type === "ApprovalRequested") return "warning";
-              return "default";
-            };
 
             return (
               <button
@@ -282,6 +289,11 @@ export function EventTimeline({
                 key={event.seq}
                 data-testid={`event-item-${event.seq}`}
                 onClick={() => onSelectEvent(event)}
+                style={
+                  filteredEvents.length > 50
+                    ? { contentVisibility: "auto", containIntrinsicSize: "auto 48px" }
+                    : undefined
+                }
                 className={`w-full p-2 border text-left cursor-pointer transition-colors event-item-animated flex items-center justify-between ${
                   isSelected
                     ? "bg-[var(--bg-subtle)] border-[var(--ink-primary)] font-bold"
@@ -294,21 +306,23 @@ export function EventTimeline({
                   </span>
                   <div className="flex flex-col">
                     <div className="flex items-center gap-1.5">
-                      <Badge variant={getBadgeVariant(event.type)}>{event.type}</Badge>
+                      <Badge variant={getEventBadgeVariant(event.type)}>{event.type}</Badge>
                       {stepName && (
                         <span className="text-xs text-[var(--ink-primary)] font-medium">
                           {stepName}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      {isReused && <Badge variant="cyan">reusedFromParent</Badge>}
-                      {isInputChanged && <Badge variant="warning">inputChangedFromParent</Badge>}
-                      {isMock && <Badge variant="shadow">mock</Badge>}
-                    </div>
+                    {(isReused || isInputChanged || isMock) && (
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        {isReused && <Badge variant="cyan">reusedFromParent</Badge>}
+                        {isInputChanged && <Badge variant="warning">inputChangedFromParent</Badge>}
+                        {isMock && <Badge variant="shadow">mock</Badge>}
+                      </div>
+                    )}
                   </div>
                 </div>
-                <span className="text-[11px] text-[var(--ink-secondary)] tabular-nums">
+                <span className="text-xs text-[var(--ink-secondary)] tabular-nums">
                   {formatDate(event.createdAt, { timeOnly: true })}
                 </span>
               </button>
@@ -318,4 +332,4 @@ export function EventTimeline({
       </div>
     </div>
   );
-}
+});

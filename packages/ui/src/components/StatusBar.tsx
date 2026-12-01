@@ -2,11 +2,28 @@ import type { HealthResponse } from "../api.js";
 
 export interface StatusBarProps {
   healthData?: HealthResponse | null;
+  healthError?: boolean;
   inMemoryToken?: string | null;
 }
 
-export function StatusBar({ healthData, inMemoryToken }: StatusBarProps) {
+export function StatusBar({ healthData, healthError = false, inMemoryToken }: StatusBarProps) {
   const isOnline = healthData?.status === "ok";
+  const isDegraded = healthData !== undefined && healthData !== null && !isOnline;
+  const isConnecting = !healthData && !healthError;
+  const stateLabel = isOnline
+    ? "ONLINE"
+    : isConnecting
+      ? "CONNECTING"
+      : isDegraded
+        ? "DEGRADED"
+        : "OFFLINE";
+  const dotClass = isOnline
+    ? "bg-[var(--status-completed-fg)]"
+    : isConnecting
+      ? "bg-[var(--ink-muted)] animate-pulse"
+      : isDegraded
+        ? "bg-[var(--status-running-fg)]"
+        : "bg-[var(--status-failed-fg)]";
   const leaseHolders = healthData ? healthData.leaseHolders60s : "-";
 
   return (
@@ -14,18 +31,14 @@ export function StatusBar({ healthData, inMemoryToken }: StatusBarProps) {
       data-testid="status-bar"
       className="border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] py-2 px-4 text-xs font-mono select-none"
     >
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-[11px] text-[var(--ink-secondary)]">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-secondary)]">
         {/* Real Telemetry Items */}
         <div className="flex items-center gap-4">
           {/* Live Indicator */}
           <div data-testid="status-live-indicator" className="flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 ${
-                isOnline ? "bg-[#1E5A36] dark:bg-[#4EAD75]" : "bg-[#B91C1C] dark:bg-[#F87171]"
-              }`}
-            />
-            <span className="font-bold text-[var(--ink-primary)]">
-              API: {isOnline ? "ONLINE" : "OFFLINE"}
+            <span aria-hidden="true" className={`w-2 h-2 ${dotClass}`} />
+            <span role="status" className="font-bold text-[var(--ink-primary)]">
+              API: {stateLabel}
             </span>
           </div>
 
@@ -62,14 +75,14 @@ export function StatusBar({ healthData, inMemoryToken }: StatusBarProps) {
           {/* Shadow Mode Indicator */}
           <div
             data-testid="status-shadow-indicator"
-            className="hidden lg:flex items-center gap-1 px-1.5 py-0.2 bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] text-[10px]"
+            className="hidden lg:flex items-center gap-1 px-1.5 py-0.2 bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] text-[11px]"
           >
             <span>Forks: shadow only</span>
           </div>
         </div>
 
         {/* Keyboard Shortcuts */}
-        <div className="hidden xl:flex items-center gap-3 text-[10px] text-[var(--ink-muted)]">
+        <div className="hidden xl:flex items-center gap-3 text-[11px] text-[var(--ink-muted)]">
           <span>
             <kbd className="px-1 border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
               Ctrl+K

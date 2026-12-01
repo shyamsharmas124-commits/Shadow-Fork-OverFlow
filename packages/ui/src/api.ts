@@ -1,6 +1,7 @@
 import type { EffectDiffResponse, RunDetail, RunsResponse, WorkersResponse } from "./types.js";
 
-const API_BASE = "/api";
+// Same-origin by default; override at build time with VITE_API_BASE for split deployments.
+const API_BASE = (import.meta.env.VITE_API_BASE ?? "/api").replace(/\/+$/, "");
 
 export async function getRuns(params?: {
   status?: string;

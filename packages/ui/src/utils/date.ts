@@ -1,9 +1,24 @@
+const fullFormatter = new Intl.DateTimeFormat(undefined, {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+const timeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 export function formatDate(val?: string | Date | null, options?: { timeOnly?: boolean }): string {
   if (!val) return "-";
   try {
     const d = val instanceof Date ? val : new Date(val);
     if (Number.isNaN(d.getTime())) return "-";
-    return options?.timeOnly ? d.toLocaleTimeString() : d.toLocaleString();
+    return options?.timeOnly ? timeFormatter.format(d) : fullFormatter.format(d);
   } catch {
     return "-";
   }

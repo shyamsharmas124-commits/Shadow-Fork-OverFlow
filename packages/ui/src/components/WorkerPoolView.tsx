@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getWorkersApi } from "../api.js";
 import type { ActiveLeaseInfo, WorkerInfo } from "../types.js";
 import { formatTimeAgo } from "../utils/date.js";
+import { useDialogA11y } from "../utils/useDialogA11y.js";
 
 interface WorkerPoolViewProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface WorkerPoolViewProps {
 }
 
 export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [workers, setWorkers] = useState<WorkerInfo[]>([]);
   const [activeLeases, setActiveLeases] = useState<ActiveLeaseInfo[]>([]);
   const [totalWorkers, setTotalWorkers] = useState<number>(0);
@@ -45,6 +47,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
 
   return (
     <div
+      ref={dialogRef}
       data-testid="worker-pool-modal"
       role="dialog"
       aria-modal="true"
@@ -85,7 +88,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
         {/* Telemetry Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)]">
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-[var(--ink-secondary)] uppercase">
+            <span className="text-[11px] text-[var(--ink-secondary)] uppercase">
               Active Workers
             </span>
             <span data-testid="metric-active-workers" className="text-sm font-bold tabular-nums">
@@ -93,17 +96,17 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
             </span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-[var(--ink-secondary)] uppercase">Active Leases</span>
+            <span className="text-[11px] text-[var(--ink-secondary)] uppercase">Active Leases</span>
             <span data-testid="metric-worker-leases" className="text-sm font-bold tabular-nums">
               {totalActiveLeases}
             </span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-[var(--ink-secondary)] uppercase">Lease TTL</span>
+            <span className="text-[11px] text-[var(--ink-secondary)] uppercase">Lease TTL</span>
             <span className="text-sm font-bold tabular-nums">30s Heartbeat</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-[var(--ink-secondary)] uppercase">
+            <span className="text-[11px] text-[var(--ink-secondary)] uppercase">
               Fencing Protocol
             </span>
             <span className="text-sm font-bold text-[var(--ink-primary)]">
@@ -115,14 +118,14 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
         {/* Content Body */}
         <div className="p-4 overflow-y-auto flex flex-col gap-4">
           {error && (
-            <div className="p-2 border border-[#B91C1C] text-[#B91C1C] dark:text-[#F87171] bg-[#B91C1C]/10 text-xs">
+            <div className="p-2 border border-[#B91C1C] text-[var(--status-failed-fg)] bg-[#B91C1C]/10 text-xs">
               {error}
             </div>
           )}
 
           {/* Workers Section */}
           <div className="flex flex-col gap-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
               Registered Worker Instances ({workers.length})
             </h3>
             {workers.length === 0 ? (
@@ -153,13 +156,13 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
                           </span>
                         </div>
                         <span
-                          className={`px-1.5 py-0.5 text-[10px] uppercase font-bold border ${statusBg}`}
+                          className={`px-1.5 py-0.5 text-[11px] uppercase font-bold border ${statusBg}`}
                         >
                           {w.status}
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--ink-secondary)]">
+                      <div className="grid grid-cols-2 gap-2 text-xs text-[var(--ink-secondary)]">
                         <div>
                           Active Tasks:{" "}
                           <span className="font-bold text-[var(--ink-primary)]">
@@ -172,7 +175,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
                             {w.totalTasksCount}
                           </span>
                         </div>
-                        <div className="col-span-2 flex items-center gap-1 text-[10px]">
+                        <div className="col-span-2 flex items-center gap-1 text-[11px]">
                           <Clock className="w-3 h-3 text-[var(--ink-muted)]" />
                           Heartbeat:{" "}
                           {w.lastHeartbeatAt ? formatTimeAgo(w.lastHeartbeatAt) : "Never"}
@@ -182,18 +185,18 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
                       {/* Current Task Progress */}
                       {w.currentTasks.length > 0 && (
                         <div className="mt-1 pt-2 border-t border-[var(--border-hairline)] flex flex-col gap-1">
-                          <span className="text-[10px] text-[var(--ink-muted)] uppercase">
+                          <span className="text-[11px] text-[var(--ink-muted)] uppercase">
                             Currently Leased Tasks:
                           </span>
                           {w.currentTasks.map((t) => (
                             <div
                               key={t.id}
-                              className="text-[10px] flex items-center justify-between p-1 bg-[var(--bg-panel)] border border-[var(--border-hairline)]"
+                              className="text-[11px] flex items-center justify-between p-1 bg-[var(--bg-panel)] border border-[var(--border-hairline)]"
                             >
                               <span className="truncate max-w-[180px]">
                                 {t.workflowType} &bull; {t.stepKey}
                               </span>
-                              <span className="text-[9px] text-[var(--ink-muted)]">
+                              <span className="text-[11px] text-[var(--ink-muted)]">
                                 Att. #{t.attempt}
                               </span>
                             </div>
@@ -209,17 +212,17 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
 
           {/* Active Leases Table */}
           <div className="flex flex-col gap-2 mt-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
               Active Leases ({activeLeases.length})
             </h3>
             {activeLeases.length === 0 ? (
-              <div className="p-3 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-center text-[var(--ink-muted)] text-[11px]">
+              <div className="p-3 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-center text-[var(--ink-muted)] text-xs">
                 No active leases currently held in Postgres tasks table.
               </div>
             ) : (
               <div className="overflow-x-auto border border-[var(--border-hairline)]">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="bg-[var(--bg-subtle)] text-[10px] uppercase text-[var(--ink-secondary)] border-b border-[var(--border-hairline)]">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[var(--bg-subtle)] text-[11px] uppercase text-[var(--ink-secondary)] border-b border-[var(--border-hairline)]">
                     <tr>
                       <th className="p-2">Task ID</th>
                       <th className="p-2">Workflow / Step</th>
@@ -240,7 +243,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
                         </td>
                         <td className="p-2">
                           <span
-                            className={`px-1 py-0.2 text-[10px] border ${
+                            className={`px-1 py-0.2 text-[11px] border ${
                               l.status === "running"
                                 ? "text-[var(--status-completed-fg)] border-[var(--status-completed-border)] bg-[var(--status-completed-bg)]"
                                 : "text-[var(--ink-muted)] border-[var(--border-hairline)]"
@@ -249,7 +252,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
                             {l.status}
                           </span>
                         </td>
-                        <td className="p-2 text-[10px] text-[var(--ink-muted)] tabular-nums">
+                        <td className="p-2 text-[11px] text-[var(--ink-muted)] tabular-nums">
                           {l.leaseExpiresAt ? new Date(l.leaseExpiresAt).toLocaleTimeString() : "-"}
                         </td>
                       </tr>
@@ -262,8 +265,8 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
         </div>
 
         {/* Footer */}
-        <div className="p-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-between text-[11px]">
-          <span className="text-[10px] text-[var(--ink-muted)]">
+        <div className="p-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-between text-xs">
+          <span className="text-[11px] text-[var(--ink-muted)]">
             Auto-refreshing every 3s &bull; Read-time redaction applied
           </span>
           <button

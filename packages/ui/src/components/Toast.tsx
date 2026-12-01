@@ -1,5 +1,5 @@
 import { CheckCircle2, Info, XCircle } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export interface ToastMessage {
   id: string;
@@ -13,19 +13,38 @@ interface ToastContainerProps {
 }
 
 export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
+  // One timer per toast, started once when the toast first appears
+  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+
   useEffect(() => {
-    if (toasts.length === 0) return;
-    const timers = toasts.map((t) =>
-      setTimeout(() => {
-        onDismiss(t.id);
-      }, 4000),
-    );
-    return () => {
-      for (const timer of timers) {
+    for (const t of toasts) {
+      if (timers.current.has(t.id)) continue;
+      const delay = t.type === "error" ? 8000 : 4000;
+      timers.current.set(
+        t.id,
+        setTimeout(() => {
+          timers.current.delete(t.id);
+          dismissRef.current(t.id);
+        }, delay),
+      );
+    }
+    for (const [id, timer] of timers.current) {
+      if (!toasts.some((t) => t.id === id)) {
         clearTimeout(timer);
+        timers.current.delete(id);
       }
+    }
+  }, [toasts]);
+
+  useEffect(() => {
+    const map = timers.current;
+    return () => {
+      for (const timer of map.values()) clearTimeout(timer);
+      map.clear();
     };
-  }, [toasts, onDismiss]);
+  }, []);
 
   if (toasts.length === 0) return null;
 
@@ -33,7 +52,8 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
     <section
       data-testid="toast-container"
       aria-label="Notifications"
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm font-mono text-xs"
+      aria-live="polite"
+      className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-sm font-mono text-xs"
     >
       {toasts.map((toast) => {
         const Icon =
@@ -41,23 +61,24 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
 
         const borderBg =
           toast.type === "success"
-            ? "border-[#1E5A36] text-[#1E5A36] dark:text-[#4EAD75] bg-[var(--bg-panel)]"
+            ? "border-[var(--status-completed-border)] text-[var(--status-completed-fg)] bg-[var(--bg-panel)]"
             : toast.type === "error"
-              ? "border-[#B91C1C] text-[#B91C1C] dark:text-[#F87171] bg-[var(--bg-panel)]"
+              ? "border-[var(--status-failed-border)] text-[var(--status-failed-fg)] bg-[var(--bg-panel)]"
               : "border-[var(--border-hairline)] text-[var(--ink-primary)] bg-[var(--bg-panel)]";
 
         return (
           <div
             key={toast.id}
             data-testid={`toast-${toast.id}`}
-            className={`p-2.5 border shadow-xs flex items-center gap-2 ${borderBg}`}
+            className={`animate-toast-in p-2.5 border shadow-md flex items-center gap-2 ${borderBg}`}
           >
             <Icon className="w-4 h-4 shrink-0" />
             <span className="flex-1 text-xs text-[var(--ink-primary)]">{toast.message}</span>
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="p-0.5 hover:opacity-70 cursor-pointer"
+              aria-label="Dismiss notification"
+              className="px-1.5 text-base leading-none hover:opacity-70 cursor-pointer"
             >
               &times;
             </button>

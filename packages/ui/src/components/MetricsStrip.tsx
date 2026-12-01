@@ -118,7 +118,7 @@ export function MetricsStrip({ runs }: MetricsStripProps) {
       {/* Runs Per Minute */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
+          <span className="text-[11px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
             <Zap className="w-3 h-3 text-[var(--accent)]" />
             Runs / min
           </span>
@@ -126,14 +126,14 @@ export function MetricsStrip({ runs }: MetricsStripProps) {
         </div>
         <span data-testid="metric-rpm" className="text-sm font-bold tabular-nums">
           {metrics.runsPerMin}{" "}
-          <span className="text-[10px] font-normal text-[var(--ink-muted)]">rpm</span>
+          <span className="text-[11px] font-normal text-[var(--ink-muted)]">rpm</span>
         </span>
       </div>
 
       {/* Median Step Duration (p50) */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
+          <span className="text-[11px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
             <Clock className="w-3 h-3 text-[var(--ink-muted)]" />
             Median Duration
           </span>
@@ -147,7 +147,7 @@ export function MetricsStrip({ runs }: MetricsStripProps) {
       {/* Retry Rate */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
+          <span className="text-[11px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
             <RefreshCw className="w-3 h-3 text-[var(--status-running-fg)]" />
             Retry / Fork Rate
           </span>
@@ -161,8 +161,8 @@ export function MetricsStrip({ runs }: MetricsStripProps) {
       {/* Success Rate */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
-            <CheckCircle className="w-3 h-3 text-[#1E5A36] dark:text-[#4EAD75]" />
+          <span className="text-[11px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
+            <CheckCircle className="w-3 h-3 text-[var(--status-completed-fg)]" />
             Success Rate
           </span>
         </div>
@@ -174,7 +174,7 @@ export function MetricsStrip({ runs }: MetricsStripProps) {
       {/* Active Leases */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
+          <span className="text-[11px] uppercase text-[var(--ink-secondary)] font-bold flex items-center gap-1">
             <Activity className="w-3 h-3 text-[var(--status-running-fg)]" />
             Active Leases
           </span>

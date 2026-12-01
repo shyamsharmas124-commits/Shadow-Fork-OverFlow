@@ -9,15 +9,17 @@ import { RunListSkeleton } from "./Skeleton.js";
 
 interface RunListProps {
   onSelectRun: (id: string) => void;
+  /** Polling interval in ms, or false to pause. Defaults to 5s. */
+  pollInterval?: number | false;
 }
 
-export function RunList({ onSelectRun }: RunListProps) {
+export function RunList({ onSelectRun, pollInterval = 5000 }: RunListProps) {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [modeFilter, setModeFilter] = useState<string>("");
   const [page, setPage] = useState<number>(1);
   const pageSize = 10;
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["runs", statusFilter, modeFilter],
     queryFn: () =>
       getRuns({
@@ -25,13 +27,15 @@ export function RunList({ onSelectRun }: RunListProps) {
         mode: modeFilter || undefined,
         limit: 50,
       }),
-    refetchInterval: 5000,
+    refetchInterval: pollInterval,
   });
 
   const runs = data?.runs ?? [];
   const total = data?.total ?? runs.length;
-  const totalPages = Math.ceil(total / pageSize) || 1;
-  const paginatedRuns = runs.slice((page - 1) * pageSize, page * pageSize);
+  // Pages are computed over the runs actually loaded (the API caps each response)
+  const totalPages = Math.ceil(runs.length / pageSize) || 1;
+  const currentPage = Math.min(page, totalPages);
+  const paginatedRuns = runs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const hasFilters = statusFilter !== "" || modeFilter !== "";
   const clearFilters = () => {
@@ -51,12 +55,9 @@ export function RunList({ onSelectRun }: RunListProps) {
           <h1 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
             Run Registry
           </h1>
-          <span className="text-[11px] text-[var(--ink-muted)] font-mono">|</span>
+          <span className="text-xs text-[var(--ink-muted)] font-mono">|</span>
 
-          <label
-            htmlFor="status-select"
-            className="text-[11px] font-mono text-[var(--ink-secondary)]"
-          >
+          <label htmlFor="status-select" className="text-xs font-mono text-[var(--ink-secondary)]">
             Status:
           </label>
           <select
@@ -67,7 +68,7 @@ export function RunList({ onSelectRun }: RunListProps) {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="text-xs font-mono bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-2 py-1 text-[var(--ink-primary)] focus:outline-hidden"
+            className="field"
           >
             <option value="">All Statuses</option>
             <option value="running">Running</option>
@@ -75,10 +76,7 @@ export function RunList({ onSelectRun }: RunListProps) {
             <option value="failed">Failed</option>
           </select>
 
-          <label
-            htmlFor="mode-select"
-            className="text-[11px] font-mono text-[var(--ink-secondary)]"
-          >
+          <label htmlFor="mode-select" className="text-xs font-mono text-[var(--ink-secondary)]">
             Mode:
           </label>
           <select
@@ -89,7 +87,7 @@ export function RunList({ onSelectRun }: RunListProps) {
               setModeFilter(e.target.value);
               setPage(1);
             }}
-            className="text-xs font-mono bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-2 py-1 text-[var(--ink-primary)] focus:outline-hidden"
+            className="field"
           >
             <option value="">All Modes</option>
             <option value="live">Live Only</option>
@@ -101,7 +99,7 @@ export function RunList({ onSelectRun }: RunListProps) {
               type="button"
               data-testid="clear-filters-btn"
               onClick={clearFilters}
-              className="flex items-center gap-1 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline cursor-pointer"
+              className="flex items-center gap-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline cursor-pointer"
             >
               <X className="w-3 h-3" /> Clear filters
             </button>
@@ -112,9 +110,12 @@ export function RunList({ onSelectRun }: RunListProps) {
           type="button"
           data-testid="refresh-runs-btn"
           onClick={() => refetch()}
-          className="flex items-center gap-1.5 text-xs font-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] cursor-pointer"
+          className="btn"
         >
-          <RefreshCw className="w-3.5 h-3.5" />
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
           Refresh
         </button>
       </div>
@@ -124,7 +125,7 @@ export function RunList({ onSelectRun }: RunListProps) {
         {isLoading ? (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
-              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-secondary)] uppercase tracking-wider font-mono text-[11px] border-b border-[var(--border-hairline)]">
+              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-secondary)] uppercase tracking-wider font-mono text-xs border-b border-[var(--border-hairline)]">
                 <tr>
                   <th className="p-2.5 font-bold">Run ID</th>
                   <th className="p-2.5 font-bold">Workflow</th>
@@ -139,15 +140,30 @@ export function RunList({ onSelectRun }: RunListProps) {
             </table>
           </div>
         ) : error ? (
-          <div className="p-6 text-center text-xs font-mono text-[var(--status-failed-fg)]">
-            Failed to load runs: {String(error)}
+          <div role="alert" className="p-8 flex flex-col items-center gap-3 text-center">
+            <p className="text-xs text-[var(--status-failed-fg)]">
+              Failed to load runs: {String(error)}
+            </p>
+            <button type="button" onClick={() => refetch()} className="btn">
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Try again
+            </button>
           </div>
         ) : runs.length === 0 ? (
           <div
             data-testid="empty-runs-state"
             className="p-12 text-center text-xs font-mono text-[var(--ink-muted)] flex flex-col items-center justify-center gap-2"
           >
-            <span>No workflow runs found matching the active filter criteria.</span>
+            <span>
+              {hasFilters
+                ? "No workflow runs found matching the active filters."
+                : "No workflow runs found yet."}
+            </span>
+            {!hasFilters && (
+              <span className="text-[var(--ink-muted)]">
+                Runs appear here as soon as a workflow starts, for example via{" "}
+                <code className="kbd">pnpm demo</code> or <code className="kbd">POST /runs</code>.
+              </span>
+            )}
             {hasFilters && (
               <button
                 type="button"
@@ -161,7 +177,7 @@ export function RunList({ onSelectRun }: RunListProps) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
-              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-secondary)] uppercase tracking-wider font-mono text-[11px] border-b border-[var(--border-hairline)]">
+              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-secondary)] uppercase tracking-wider font-mono text-xs border-b border-[var(--border-hairline)]">
                 <tr>
                   <th className="p-2.5 font-bold">Run ID</th>
                   <th className="p-2.5 font-bold">Workflow</th>
@@ -180,11 +196,24 @@ export function RunList({ onSelectRun }: RunListProps) {
                     onClick={() => onSelectRun(r.id)}
                     className="hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
                   >
-                    <td className="p-2.5 font-bold text-[var(--ink-primary)] flex items-center gap-1.5">
-                      {r.mode === "shadow" && (
-                        <GitFork className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />
-                      )}
-                      <span className="hover:underline">{r.id}</span>
+                    <td className="p-2.5 font-bold text-[var(--ink-primary)]">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectRun(r.id);
+                        }}
+                        aria-label={`Open run ${r.id}`}
+                        className="inline-flex items-center gap-1.5 bg-transparent border-none p-0 font-bold text-[var(--ink-primary)] hover:underline cursor-pointer text-left"
+                      >
+                        {r.mode === "shadow" && (
+                          <GitFork
+                            className="w-3.5 h-3.5 text-[var(--ink-secondary)]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{r.id}</span>
+                      </button>
                     </td>
                     <td className="p-2.5 text-[var(--ink-primary)] font-medium">
                       {r.workflowType}
@@ -226,29 +255,35 @@ export function RunList({ onSelectRun }: RunListProps) {
         )}
 
         {/* Pagination Bar */}
-        {total > pageSize && (
+        {runs.length > pageSize && (
           <div className="flex items-center justify-between p-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-mono text-[var(--ink-secondary)]">
             <div>
-              Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total}{" "}
-              runs
+              Showing {(currentPage - 1) * pageSize + 1} to{" "}
+              {Math.min(currentPage * pageSize, runs.length)} of {runs.length} runs
+              {total > runs.length && (
+                <span className="text-[var(--ink-muted)]">
+                  {" "}
+                  (latest {runs.length} of {total})
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                disabled={page === 1}
+                onClick={() => setPage(Math.max(currentPage - 1, 1))}
+                disabled={currentPage === 1}
                 aria-label="Previous page"
                 className="p-1 border border-[var(--border-hairline)] bg-[var(--bg-panel)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed text-[var(--ink-primary)]"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <span className="tabular-nums">
-                Page {page} of {totalPages}
+                Page {currentPage} of {totalPages}
               </span>
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                disabled={page === totalPages}
+                onClick={() => setPage(Math.min(currentPage + 1, totalPages))}
+                disabled={currentPage === totalPages}
                 aria-label="Next page"
                 className="p-1 border border-[var(--border-hairline)] bg-[var(--bg-panel)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed text-[var(--ink-primary)]"
               >

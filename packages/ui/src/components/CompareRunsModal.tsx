@@ -2,6 +2,7 @@ import { ArrowRight, GitCompare, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getEffects, getRun } from "../api.js";
 import type { EffectDiffItem, EffectDiffResponse, RunDetail, RunSummary } from "../types.js";
+import { useDialogA11y } from "../utils/useDialogA11y.js";
 import { DiffView } from "./DiffView.js";
 import { LineageGraph } from "./LineageGraph.js";
 
@@ -20,6 +21,7 @@ export function CompareRunsModal({
   initialRunA,
   initialRunB,
 }: CompareRunsModalProps) {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [runAId, setRunAId] = useState<string>(initialRunA || runs[0]?.id || "");
   const [runBId, setRunBId] = useState<string>(initialRunB || runs[1]?.id || runs[0]?.id || "");
   const [runBDetail, setRunBDetail] = useState<RunDetail | null>(null);
@@ -130,6 +132,7 @@ export function CompareRunsModal({
 
   return (
     <div
+      ref={dialogRef}
       data-testid="compare-runs-modal"
       role="dialog"
       aria-modal="true"
@@ -161,7 +164,7 @@ export function CompareRunsModal({
             <div className="flex items-center gap-2">
               <label
                 htmlFor="compare-run-a"
-                className="text-[10px] uppercase font-bold text-[var(--ink-secondary)]"
+                className="text-[11px] uppercase font-bold text-[var(--ink-secondary)]"
               >
                 Base Run (A):
               </label>
@@ -185,7 +188,7 @@ export function CompareRunsModal({
             <div className="flex items-center gap-2">
               <label
                 htmlFor="compare-run-b"
-                className="text-[10px] uppercase font-bold text-[var(--ink-secondary)]"
+                className="text-[11px] uppercase font-bold text-[var(--ink-secondary)]"
               >
                 Target Run (B):
               </label>
@@ -224,7 +227,7 @@ export function CompareRunsModal({
           className="p-4 overflow-y-auto flex flex-col gap-4"
         >
           {error && (
-            <div className="p-2 border border-[#B91C1C] text-[#B91C1C] dark:text-[#F87171] bg-[#B91C1C]/10 text-xs">
+            <div className="p-2 border border-[#B91C1C] text-[var(--status-failed-fg)] bg-[#B91C1C]/10 text-xs">
               {error}
             </div>
           )}
@@ -246,8 +249,8 @@ export function CompareRunsModal({
         </section>
 
         {/* Footer */}
-        <div className="p-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-between text-[11px]">
-          <span className="text-[10px] text-[var(--ink-muted)]">
+        <div className="p-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-between text-xs">
+          <span className="text-[11px] text-[var(--ink-muted)]">
             Symbols: [+] Added &bull; [~] Modified &bull; [-] Removed &bull; [=] Reused / Identical
           </span>
           <button

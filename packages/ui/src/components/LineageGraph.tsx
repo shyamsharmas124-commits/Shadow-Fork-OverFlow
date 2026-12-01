@@ -181,7 +181,7 @@ export function LineageGraph({ run, onSelectRun, allRuns = [] }: LineageGraphPro
                     : "bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--ink-primary)]"
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] font-bold">
+                <div className="flex items-center justify-between text-[11px] font-bold">
                   <span
                     className={
                       isCurrent ? "text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]"
@@ -189,7 +189,7 @@ export function LineageGraph({ run, onSelectRun, allRuns = [] }: LineageGraphPro
                   >
                     {isCurrent ? "CURRENT RUN" : isRoot ? "ROOT RUN (LIVE)" : "SHADOW FORK"}
                   </span>
-                  <span className="px-1 py-0.2 bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] text-[9px] uppercase">
+                  <span className="px-1 py-0.2 bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] text-[11px] uppercase">
                     {item.mode}
                   </span>
                 </div>
@@ -199,18 +199,18 @@ export function LineageGraph({ run, onSelectRun, allRuns = [] }: LineageGraphPro
                     <span
                       className={`inline-block w-2 h-2 ${
                         item.status === "completed"
-                          ? "bg-[#1E5A36] dark:bg-[#4EAD75]"
+                          ? "bg-[var(--status-completed-fg)]"
                           : item.status === "failed"
-                            ? "bg-[#B91C1C] dark:bg-[#F87171]"
-                            : "bg-[#92400E] dark:bg-[#FBBF24]"
+                            ? "bg-[var(--status-failed-fg)]"
+                            : "bg-[var(--status-running-fg)]"
                       }`}
                     />
-                    <span className="text-[11px] text-[var(--ink-secondary)] capitalize">
+                    <span className="text-xs text-[var(--ink-secondary)] capitalize">
                       {item.status}
                     </span>
                   </div>
                   {item.forkedFromSeq !== null && (
-                    <span className="text-[10px] text-[var(--ink-muted)]">
+                    <span className="text-[11px] text-[var(--ink-muted)]">
                       @Seq {item.forkedFromSeq}
                     </span>
                   )}
@@ -260,7 +260,7 @@ export function LineageGraph({ run, onSelectRun, allRuns = [] }: LineageGraphPro
       className="w-full min-w-0 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] overflow-hidden relative"
       style={{ width: "100%", height: "288px", minHeight: "288px" }}
     >
-      <div className="absolute top-2 left-2 z-10 text-[10px] font-mono font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
+      <div className="absolute top-2 left-2 z-10 text-[11px] font-mono font-bold text-[var(--ink-secondary)] uppercase tracking-wider">
         Fork Tree &amp; Execution Lineage ({nodes.length} connected run
         {nodes.length === 1 ? "" : "s"})
       </div>

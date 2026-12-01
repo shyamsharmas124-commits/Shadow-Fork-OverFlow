@@ -1,6 +1,7 @@
 import { Code, Download, GitFork, Search, SplitSquareVertical, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RunSummary } from "../types.js";
+import { useDialogA11y } from "../utils/useDialogA11y.js";
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export function CommandPalette({
   onOpenSnippets,
   onSwitchTab,
 }: CommandPaletteProps) {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [query, setQuery] = useState<string>("");
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -177,6 +179,7 @@ export function CommandPalette({
 
   return (
     <div
+      ref={dialogRef}
       data-testid="command-palette"
       role="dialog"
       aria-modal="true"
@@ -204,7 +207,7 @@ export function CommandPalette({
             placeholder="Type a command or search runs by ID / status / workflow..."
             className="w-full bg-transparent text-[var(--ink-primary)] text-xs focus:outline-hidden"
           />
-          <kbd className="px-1.5 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[10px] text-[var(--ink-secondary)]">
+          <kbd className="px-1.5 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[11px] text-[var(--ink-secondary)]">
             ESC
           </kbd>
         </div>
@@ -250,7 +253,7 @@ export function CommandPalette({
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span>{act.label}</span>
                   </div>
-                  <span className="text-[10px] uppercase text-[var(--ink-secondary)] px-1 border border-[var(--border-hairline)]">
+                  <span className="text-[11px] uppercase text-[var(--ink-secondary)] px-1 border border-[var(--border-hairline)]">
                     {act.category}
                   </span>
                 </button>
@@ -260,7 +263,7 @@ export function CommandPalette({
         </div>
 
         {/* Footer */}
-        <div className="p-2 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-between text-[10px] text-[var(--ink-muted)]">
+        <div className="p-2 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
           <span>Use ↑ and ↓ to navigate, Enter to select</span>
           <span>Cmd+K / Ctrl+K</span>
         </div>

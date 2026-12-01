@@ -35,13 +35,13 @@ export function LivePollingControl({
             isPaused
               ? "bg-[var(--ink-muted)]"
               : isBackingOff
-                ? "bg-[#92400E] dark:bg-[#FBBF24] animate-pulse"
-                : "bg-[#1E5A36] dark:bg-[#4EAD75] animate-pulse"
+                ? "bg-[var(--status-running-fg)] animate-pulse"
+                : "bg-[var(--status-completed-fg)] animate-pulse"
           }`}
         />
         <span
           data-testid="live-polling-status"
-          className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]"
+          className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]"
         >
           {isPaused ? "PAUSED" : isBackingOff ? `BACKOFF ${backoffMs}ms` : "STREAMING"}
         </span>
@@ -53,7 +53,7 @@ export function LivePollingControl({
           type="button"
           data-testid="polling-speed-1s"
           onClick={() => onChangeSpeed(1000)}
-          className={`px-2 py-1 text-[10px] uppercase font-bold cursor-pointer transition-colors ${
+          className={`px-2 py-1 text-[11px] uppercase font-bold cursor-pointer transition-colors ${
             speed === 1000
               ? "bg-[var(--ink-primary)] text-[var(--paper)]"
               : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
@@ -65,7 +65,7 @@ export function LivePollingControl({
           type="button"
           data-testid="polling-speed-5s"
           onClick={() => onChangeSpeed(5000)}
-          className={`px-2 py-1 text-[10px] uppercase font-bold border-l border-[var(--border-hairline)] cursor-pointer transition-colors ${
+          className={`px-2 py-1 text-[11px] uppercase font-bold border-l border-[var(--border-hairline)] cursor-pointer transition-colors ${
             speed === 5000
               ? "bg-[var(--ink-primary)] text-[var(--paper)]"
               : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
@@ -77,7 +77,7 @@ export function LivePollingControl({
           type="button"
           data-testid="polling-speed-pause"
           onClick={() => onChangeSpeed("paused")}
-          className={`px-2 py-1 text-[10px] uppercase font-bold border-l border-[var(--border-hairline)] cursor-pointer transition-colors ${
+          className={`px-2 py-1 text-[11px] uppercase font-bold border-l border-[var(--border-hairline)] cursor-pointer transition-colors ${
             isPaused
               ? "bg-[var(--ink-primary)] text-[var(--paper)]"
               : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"

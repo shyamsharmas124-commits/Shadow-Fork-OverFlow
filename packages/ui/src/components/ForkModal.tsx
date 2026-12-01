@@ -1,7 +1,9 @@
 import { AlertCircle, AlertTriangle, CheckCircle, GitFork, X } from "lucide-react";
 import { useState } from "react";
 import { forkRun } from "../api.js";
+import { useApiToken } from "../auth.js";
 import type { RunDetail, RunEvent } from "../types.js";
+import { useDialogA11y } from "../utils/useDialogA11y.js";
 
 interface ForkModalProps {
   run: RunDetail;
@@ -35,7 +37,8 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
   const [jsonText, setJsonText] = useState<string>(initialJson);
   const [mocksText, setMocksText] = useState<string>("");
   // In-memory ONLY: never written to localStorage, sessionStorage, cookies, or URL
-  const [apiToken, setApiToken] = useState<string>("");
+  const sessionToken = useApiToken();
+  const [apiToken, setApiToken] = useState<string>(sessionToken);
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -43,6 +46,10 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
     forkRunId: string;
     warnings?: string[];
   } | null>(null);
+
+  // Esc closes the dialog, but never discards unsaved edits
+  const isPristine = jsonText === initialJson && !mocksText.trim() && !forkResult;
+  const dialogRef = useDialogA11y(isOpen, isPristine || forkResult ? onClose : undefined);
 
   if (!isOpen) return null;
 
@@ -102,7 +109,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
             mocks: parsedMocks,
           },
         },
-        apiToken.trim() || undefined,
+        apiToken.trim() || sessionToken || undefined,
       );
 
       const forkId = result.forkRunId || result.runId;
@@ -119,7 +126,11 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
 
   return (
     <div
+      ref={dialogRef}
       data-testid="fork-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Fork run with overrides"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
       <div className="w-full max-w-2xl bg-[var(--bg-panel)] border border-[var(--border-hairline)] rounded-none shadow-none flex flex-col max-h-[90vh] overflow-hidden text-[var(--ink-primary)]">
@@ -130,7 +141,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
             <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
               Create Shadow Fork &bull; Replay With Overrides
             </h2>
-            <span className="px-1.5 py-0.5 text-[10px] bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] font-mono">
+            <span className="px-1.5 py-0.5 text-[11px] bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] font-mono">
               SHADOW ONLY
             </span>
           </div>
@@ -167,7 +178,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
                 <span>Shadow Fork Created Successfully</span>
               </div>
               <div className="flex flex-col gap-1 text-[var(--ink-primary)]">
-                <span className="text-[11px] text-[var(--ink-secondary)]">Fork Run ID:</span>
+                <span className="text-xs text-[var(--ink-secondary)]">Fork Run ID:</span>
                 <span className="font-mono text-xs bg-[var(--bg-subtle)] p-2 border border-[var(--border-hairline)] break-all select-all">
                   {forkResult.forkRunId}
                 </span>
@@ -178,7 +189,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>Warnings:</span>
                   </div>
-                  <ul className="list-disc pl-5 text-[11px] space-y-0.5">
+                  <ul className="list-disc pl-5 text-xs space-y-0.5">
                     {forkResult.warnings.map((w) => (
                       <li key={w}>{w}</li>
                     ))}
@@ -220,7 +231,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="fork-step-select"
-                  className="font-bold text-[11px] uppercase tracking-wider text-[var(--ink-primary)]"
+                  className="font-bold text-xs uppercase tracking-wider text-[var(--ink-primary)]"
                 >
                   Fork Sequence Boundary:
                 </label>
@@ -244,7 +255,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
 
               {/* Edit Mode Radio */}
               <div className="flex flex-col gap-1">
-                <span className="font-bold text-[11px] uppercase tracking-wider text-[var(--ink-primary)]">
+                <span className="font-bold text-xs uppercase tracking-wider text-[var(--ink-primary)]">
                   Override Parameter Target:
                 </span>
                 <div className="flex items-center gap-4">
@@ -277,7 +288,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="fork-json-textarea"
-                  className="font-bold text-[11px] uppercase tracking-wider text-[var(--ink-primary)]"
+                  className="font-bold text-xs uppercase tracking-wider text-[var(--ink-primary)]"
                 >
                   Edited {editMode === "input" ? "Input" : "Result"} (JSON):
                 </label>
@@ -295,7 +306,7 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="fork-mocks-textarea"
-                  className="font-bold text-[11px] uppercase tracking-wider text-[var(--ink-secondary)]"
+                  className="font-bold text-xs uppercase tracking-wider text-[var(--ink-secondary)]"
                 >
                   Injected Mocks (JSON array of &#123; stepName, result &#125;):
                 </label>
@@ -314,10 +325,10 @@ export function ForkModal({ run, initialEvent, isOpen, onClose, onForkSuccess }:
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="fork-token-input"
-                  className="font-bold text-[11px] uppercase tracking-wider text-[var(--ink-secondary)] flex items-center justify-between"
+                  className="font-bold text-xs uppercase tracking-wider text-[var(--ink-secondary)] flex items-center justify-between"
                 >
                   <span>API Bearer Token (Optional):</span>
-                  <span className="text-[10px] text-[var(--ink-muted)] font-normal normal-case">
+                  <span className="text-[11px] text-[var(--ink-muted)] font-normal normal-case">
                     Held strictly in memory
                   </span>
                 </label>

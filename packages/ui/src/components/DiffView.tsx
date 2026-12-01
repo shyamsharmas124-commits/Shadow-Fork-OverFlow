@@ -13,7 +13,7 @@ function JsonTruncated({ data, maxChars = 200 }: { data: unknown; maxChars?: num
 
   if (text.length <= maxChars) {
     return (
-      <pre className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--ink-primary)] overflow-x-auto whitespace-pre-wrap break-all">
+      <pre className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-mono text-[var(--ink-primary)] overflow-x-auto whitespace-pre-wrap break-all">
         <code>{text}</code>
       </pre>
     );
@@ -21,13 +21,13 @@ function JsonTruncated({ data, maxChars = 200 }: { data: unknown; maxChars?: num
 
   return (
     <div className="flex flex-col gap-1">
-      <pre className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--ink-primary)] overflow-x-auto whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
+      <pre className="p-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-mono text-[var(--ink-primary)] overflow-x-auto whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
         <code>{expanded ? text : `${text.slice(0, maxChars)}...`}</code>
       </pre>
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="text-[10px] font-mono text-[var(--ink-primary)] hover:underline self-start flex items-center gap-1 cursor-pointer"
+        className="text-[11px] font-mono text-[var(--ink-primary)] hover:underline self-start flex items-center gap-1 cursor-pointer"
       >
         {expanded ? (
           <>
@@ -114,7 +114,7 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
       <div className="flex items-center justify-between p-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)]">
         <div className="flex items-center gap-2">
           <span className="font-bold text-xs text-[var(--ink-primary)]">{item.stepName}</span>
-          <span className="text-[10px] text-[var(--ink-muted)]">occ {item.occurrence}</span>
+          <span className="text-[11px] text-[var(--ink-muted)]">occ {item.occurrence}</span>
           {getStatusBadge(item.status)}
         </div>
         <div className="flex items-center gap-1.5">
@@ -130,7 +130,7 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
           className="m-2.5 p-2 bg-[var(--status-running-bg)] border border-[var(--status-running-border)] text-[var(--status-running-fg)] flex items-start gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="flex flex-col gap-0.5 text-[11px]">
+          <div className="flex flex-col gap-0.5 text-xs">
             <span className="font-bold">Provenance Warning:</span>
             <span>This result is from the original run and was produced from different input.</span>
           </div>
@@ -144,20 +144,20 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
           <div className="flex items-center justify-between pb-1 border-b border-[var(--border-hairline)] font-bold text-[var(--ink-secondary)]">
             <span>Parent Run (Live)</span>
             {item.parent?.seq !== undefined && (
-              <span className="text-[10px] text-[var(--ink-secondary)]">Seq {item.parent.seq}</span>
+              <span className="text-[11px] text-[var(--ink-secondary)]">Seq {item.parent.seq}</span>
             )}
           </div>
           {item.parent ? (
             <div className="flex flex-col gap-2">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
                   Input
                 </span>
                 <JsonTruncated data={item.parent.input} />
               </div>
               {item.parent.failed ? (
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--status-failed-fg)] mb-0.5 block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--status-failed-fg)] mb-0.5 block">
                     Parent Error
                   </span>
                   <div
@@ -169,7 +169,7 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
                 </div>
               ) : (
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
                     Result
                   </span>
                   <JsonTruncated data={item.parent.result} />
@@ -177,7 +177,7 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
               )}
               {item.parent.effects && item.parent.effects.length > 0 && (
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
                     Effects ({item.parent.effects.length})
                   </span>
                   <div className="flex flex-col gap-1.5">
@@ -189,7 +189,7 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-[var(--ink-primary)]">{eff.kind}</span>
                           {eff.resultSource && (
-                            <span className="text-[10px] text-[var(--ink-muted)]">
+                            <span className="text-[11px] text-[var(--ink-muted)]">
                               source: {eff.resultSource}
                             </span>
                           )}
@@ -215,26 +215,26 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
           <div className="flex items-center justify-between pb-1 border-b border-[var(--border-hairline)] font-bold text-[var(--ink-primary)]">
             <span>Shadow Fork</span>
             {item.shadow?.seq !== undefined && (
-              <span className="text-[10px] text-[var(--ink-secondary)]">Seq {item.shadow.seq}</span>
+              <span className="text-[11px] text-[var(--ink-secondary)]">Seq {item.shadow.seq}</span>
             )}
           </div>
           {item.shadow ? (
             <div className="flex flex-col gap-2">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
                   Input
                 </span>
                 <JsonTruncated data={item.shadow.input} />
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
                   Result
                 </span>
                 <JsonTruncated data={item.shadow.result} />
               </div>
               {item.shadow.effects && item.shadow.effects.length > 0 && (
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] mb-0.5 block">
                     Captured Effects ({item.shadow.effects.length})
                   </span>
                   <div className="flex flex-col gap-1.5">
@@ -249,12 +249,12 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
                             <span className="font-bold text-[var(--ink-primary)]">{eff.kind}</span>
                             <div className="flex items-center gap-1.5">
                               {isMock && (
-                                <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] font-mono">
+                                <span className="flex items-center gap-1 px-1.5 py-0.5 text-[11px] bg-[var(--status-shadow-bg)] border border-[var(--status-shadow-border)] text-[var(--status-shadow-fg)] font-mono">
                                   <Sparkles className="w-2.5 h-2.5" /> mock
                                 </span>
                               )}
                               {eff.resultSource && !isMock && (
-                                <span className="text-[10px] text-[var(--ink-muted)]">
+                                <span className="text-[11px] text-[var(--ink-muted)]">
                                   source: {eff.resultSource}
                                 </span>
                               )}
@@ -263,7 +263,7 @@ function StepDiffCard({ item }: { item: EffectDiffItem }) {
                           <JsonTruncated data={eff.request} maxChars={150} />
                           {eff.wouldHaveResult !== undefined && (
                             <div>
-                              <span className="text-[10px] text-[var(--ink-muted)] block mb-0.5">
+                              <span className="text-[11px] text-[var(--ink-muted)] block mb-0.5">
                                 Would Have Returned:
                               </span>
                               <JsonTruncated data={eff.wouldHaveResult} maxChars={150} />
@@ -305,7 +305,7 @@ export function DiffView({ diff }: DiffViewProps) {
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
             Execution Diff &bull; State & Effect Comparison
           </span>
-          <span className="text-[11px] text-[var(--ink-secondary)]">
+          <span className="text-xs text-[var(--ink-secondary)]">
             Parent ({diff.parentRunId?.slice(0, 8)}...) vs Shadow Fork ({diff.runId.slice(0, 8)}...)
           </span>
         </div>
