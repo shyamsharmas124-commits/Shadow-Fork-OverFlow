@@ -1,0 +1,5 @@
+Vendor: Acme Example
+Invoice Number: INV-2026-02
+Total: $1500.00
+Product: Annual Service | Amount: $1250.00
+Product: Setup Fee | Amount: $250.00

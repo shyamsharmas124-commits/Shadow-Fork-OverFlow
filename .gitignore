@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log
+durable.tar.gz
+
+packages/ui/test-results/
+durable.tar.gz
+Tech Stack Scan Report*

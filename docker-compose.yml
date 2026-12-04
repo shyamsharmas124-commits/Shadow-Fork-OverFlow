@@ -1,0 +1,100 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: durable
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d durable"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      target: api
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: durable
+      PGPOOL_MAX: ${PGPOOL_MAX:-10}
+    command: ["node", "packages/engine/dist/migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: durable
+      PGPOOL_MAX: ${PGPOOL_MAX:-10}
+      HOST: 0.0.0.0
+      PORT: 3000
+      API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env before starting}
+      API_AUTH_READS: "true"
+      WORKFLOWS_MODULE: ${WORKFLOWS_MODULE:-/app/workflows/index.mjs}
+      INVOICE_APPROVAL_THRESHOLD: ${INVOICE_APPROVAL_THRESHOLD:-1000}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      target: api
+    command: ["node", "packages/api/dist/worker.js"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: durable
+      PGPOOL_MAX: ${PGPOOL_MAX:-10}
+      WORKFLOWS_MODULE: ${WORKFLOWS_MODULE:-/app/workflows/index.mjs}
+      INVOICE_APPROVAL_THRESHOLD: ${INVOICE_APPROVAL_THRESHOLD:-1000}
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-1000}
+      WORKER_LEASE_DURATION_MS: ${WORKER_LEASE_DURATION_MS:-30000}
+      WORKER_HEARTBEAT_INTERVAL_MS: ${WORKER_HEARTBEAT_INTERVAL_MS:-5000}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 35s
+
+  ui:
+    build:
+      context: .
+      target: ui
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${UI_PORT:-8081}:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

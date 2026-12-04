@@ -1,0 +1,26 @@
+{
+  "Run List View": {
+    "violationsCount": 0,
+    "violations": []
+  },
+  "Run Detail View": {
+    "violationsCount": 0,
+    "violations": []
+  },
+  "Event Detail Panel": {
+    "violationsCount": 0,
+    "violations": []
+  },
+  "Fork Modal": {
+    "violationsCount": 0,
+    "violations": []
+  },
+  "Diff View": {
+    "violationsCount": 0,
+    "violations": []
+  },
+  "Approval Gate View": {
+    "violationsCount": 0,
+    "violations": []
+  }
+}

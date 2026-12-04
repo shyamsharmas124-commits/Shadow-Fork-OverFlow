@@ -1,0 +1,31 @@
+{
+  "name": "durable",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm --filter @durable/ui build",
+    "api": "pnpm --filter @durable/api dev",
+    "worker": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm --filter @durable/api worker:dev",
+    "ui": "pnpm --filter @durable/ui dev",
+    "migrate": "pnpm --filter @durable/engine migrate",
+    "demo": "tsx packages/demo/src/run-demo.ts",
+    "chaos": "tsx scripts/chaos.ts",
+    "test": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm -r test",
+    "typecheck": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm -r typecheck",
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0"
+  }
+}
