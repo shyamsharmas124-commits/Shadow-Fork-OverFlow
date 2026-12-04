@@ -8,6 +8,53 @@ import type {
 
 // Same-origin by default; override at build time with VITE_API_BASE for split deployments.
 const API_BASE = (import.meta.env.VITE_API_BASE ?? "/api").replace(/\/+$/, "");
+const API_REQUEST_TIMEOUT_MS = 20_000;
+
+export class ApiHttpError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiHttpError";
+  }
+}
+
+export function shouldRetryApiRequest(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 3) return false;
+  if (error instanceof ApiHttpError) {
+    return error.status === 408 || error.status === 429 || error.status >= 500;
+  }
+  return (
+    error instanceof TypeError ||
+    error instanceof SyntaxError ||
+    (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError"))
+  );
+}
+
+export function apiRetryDelay(attemptIndex: number): number {
+  return (attemptIndex + 1) * 1000;
+}
+
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  resource: string,
+  assertResponse: (response: Response) => void,
+  init?: RequestInit,
+): Promise<T> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    assertResponse(response);
+    if (!response.headers.get("content-type")?.toLowerCase().includes("json")) {
+      throw new ApiHttpError(`The API is still starting while loading ${resource}.`, 503);
+    }
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 function authHeaders(apiToken?: string): Record<string, string> {
   return apiToken ? { Authorization: `Bearer ${apiToken}` } : {};
@@ -15,9 +62,17 @@ function authHeaders(apiToken?: string): Record<string, string> {
 
 function assertReadResponse(res: Response, resource: string): void {
   if (res.status === 401) {
-    throw new Error("Unauthorized. Set or check the API token in the dashboard header.");
+    throw new ApiHttpError(
+      "Unauthorized. Set or check the API token in the dashboard header.",
+      401,
+    );
   }
-  if (!res.ok) throw new Error(`Failed to fetch ${resource}: ${res.statusText}`);
+  if (!res.ok) {
+    throw new ApiHttpError(
+      `Failed to fetch ${resource}: ${res.statusText || res.status}`,
+      res.status,
+    );
+  }
 }
 
 export async function startWorkflowRun(
@@ -54,9 +109,9 @@ export async function getRuns(
 
   const qs = query.toString();
   const url = `${API_BASE}/runs${qs ? `?${qs}` : ""}`;
-  const res = await fetch(url, { headers: authHeaders(apiToken) });
-  assertReadResponse(res, "runs");
-  return res.json();
+  return fetchJsonWithTimeout<RunsResponse>(url, "runs", (res) => assertReadResponse(res, "runs"), {
+    headers: authHeaders(apiToken),
+  });
 }
 
 export async function getInvoiceReviews(
@@ -160,9 +215,9 @@ export interface HealthResponse {
 }
 
 export async function getHealthApi(): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE}/health`);
-  if (!res.ok) {
-    throw new Error(`Health check failed: ${res.statusText}`);
-  }
-  return res.json();
+  return fetchJsonWithTimeout<HealthResponse>(`${API_BASE}/health`, "health", (res) => {
+    if (!res.ok) {
+      throw new ApiHttpError(`Health check failed: ${res.statusText || res.status}`, res.status);
+    }
+  });
 }

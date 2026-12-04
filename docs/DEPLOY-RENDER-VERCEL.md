@@ -30,8 +30,9 @@ current [Neon plan limits](https://neon.com/docs/introduction/plans).
 
 Render Free web services sleep after 15 minutes without inbound traffic and may take
 about a minute to wake. While asleep, the worker stops; queued work remains in
-Postgres and can be retried after the service wakes. Keep demo workflows short and
-expect a cold-start delay. Review [Render's free-tier limits](https://render.com/docs/free)
+Postgres and can be retried after the service wakes. The dashboard shows a wake-up
+message and retries startup requests for up to about 90 seconds, then offers a manual
+retry. Keep demo workflows short. Review [Render's free-tier limits](https://render.com/docs/free)
 and keep usage within the included allowance.
 
 ## Deploy the UI on Vercel

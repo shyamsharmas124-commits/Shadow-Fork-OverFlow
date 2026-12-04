@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, GitFork, Plus, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
-import { getRuns } from "../api.js";
+import { apiRetryDelay, getRuns, shouldRetryApiRequest } from "../api.js";
 import { useApiToken, useApiTokenVersion } from "../auth.js";
 import { formatDate } from "../utils/date.js";
 import { ModeBadge, StatusBadge } from "./Badge.js";
@@ -36,7 +36,12 @@ export function RunList({ onSelectRun, onRunStarted, pollInterval = 5000 }: RunL
         },
         apiToken || undefined,
       ),
-    refetchInterval: pollInterval,
+    retry: shouldRetryApiRequest,
+    retryDelay: apiRetryDelay,
+    refetchInterval: (query) => {
+      if (!query.state.data) return false;
+      return pollInterval;
+    },
   });
 
   const runs = data?.runs ?? [];

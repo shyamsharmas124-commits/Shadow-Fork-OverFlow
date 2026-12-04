@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Eye,
@@ -11,13 +11,14 @@ import {
   KeyRound,
   List,
   Moon,
+  RefreshCw,
   Search,
   Server,
   Sun,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getHealthApi, getRun, getRuns } from "./api.js";
+import { apiRetryDelay, getHealthApi, getRun, getRuns, shouldRetryApiRequest } from "./api.js";
 import { AuthTokenProvider } from "./auth.js";
 import { ApprovalInbox } from "./components/ApprovalInbox.js";
 import { CommandPalette } from "./components/CommandPalette.js";
@@ -62,6 +63,7 @@ function countPendingApprovals(details: RunDetailType[]): number {
 }
 
 export function App() {
+  const queryClient = useQueryClient();
   const [selectedRunId, setSelectedRunId] = useState<string | null>(parseRunIdFromHash);
   const selectedRunIdRef = useRef<string | null>(selectedRunId);
   selectedRunIdRef.current = selectedRunId;
@@ -149,15 +151,47 @@ export function App() {
         throw err;
       }
     },
-    refetchInterval: pollInterval,
+    retry: shouldRetryApiRequest,
+    retryDelay: apiRetryDelay,
+    refetchInterval: (query) => {
+      if (!query.state.data) return false;
+      return pollInterval;
+    },
   });
 
   // Health & System Telemetry Query
-  const { data: healthData, isError: healthError } = useQuery({
+  const {
+    data: healthData,
+    isError: healthError,
+    isFetching: isHealthFetching,
+    refetch: refetchHealth,
+  } = useQuery({
     queryKey: ["system-health"],
     queryFn: getHealthApi,
-    refetchInterval: !isTabVisible || pollingSpeed === "paused" ? false : 3000,
+    retry: shouldRetryApiRequest,
+    retryDelay: apiRetryDelay,
+    refetchInterval: (query) => {
+      if (!isTabVisible || pollingSpeed === "paused") return false;
+      if (!query.state.data) return false;
+      return 3000;
+    },
   });
+
+  const [showApiWakeMessage, setShowApiWakeMessage] = useState(false);
+  useEffect(() => {
+    if (healthData || healthError || !isHealthFetching) {
+      setShowApiWakeMessage(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowApiWakeMessage(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [healthData, healthError, isHealthFetching]);
+
+  const retryApiConnection = useCallback(() => {
+    void refetchHealth();
+    void refetchRuns();
+    void queryClient.invalidateQueries({ queryKey: ["runs"] });
+  }, [queryClient, refetchHealth, refetchRuns]);
 
   const runs: RunSummary[] = useMemo(() => runsData?.runs ?? [], [runsData]);
 
@@ -463,6 +497,24 @@ export function App() {
           </div>
         </header>
 
+        {/* Free-tier services may need time to wake after a quiet period. */}
+        {showApiWakeMessage && !healthError && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="api-waking-banner"
+            className="px-4 py-2 text-xs bg-[var(--status-running-bg)] text-[var(--status-running-fg)] border-b border-[var(--status-running-border)]"
+          >
+            <div className="max-w-7xl mx-auto flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              <span>
+                The free API may be waking up. This can take about a minute; we’ll keep trying for
+                up to 90 seconds.
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Connection problem banner */}
         {healthError && (
           <div
@@ -470,11 +522,14 @@ export function App() {
             data-testid="api-unreachable-banner"
             className="px-4 py-2 text-xs bg-[var(--status-failed-bg)] text-[var(--status-failed-fg)] border-b border-[var(--status-failed-border)]"
           >
-            <div className="max-w-7xl mx-auto flex items-center gap-2">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-2">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
-                Can’t reach the Durable API. Data shown may be out of date; retrying automatically.
+                The API did not respond after several attempts. Check the deployment or try again.
               </span>
+              <button type="button" onClick={retryApiConnection} className="btn ml-auto">
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Try again
+              </button>
             </div>
           </div>
         )}
