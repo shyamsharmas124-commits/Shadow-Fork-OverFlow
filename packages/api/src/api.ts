@@ -18,8 +18,11 @@ export interface CreateApiOptions {
   engine: Engine;
   pool: Pool;
   corsOrigin?: string;
+  corsOrigins?: string[];
+  allowedHosts?: string[];
   maxLimit?: number;
   apiToken?: string;
+  requireAuthForReads?: boolean;
   host?: string;
   port?: number;
 }
@@ -51,7 +54,10 @@ export function isLoopback(host?: string): boolean {
   return /^127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(h);
 }
 
-export function isValidHost(rawHost: string, options?: { port?: number; host?: string }): boolean {
+export function isValidHost(
+  rawHost: string,
+  options?: { port?: number; host?: string; allowedHosts?: string[] },
+): boolean {
   if (!rawHost) return false;
   const h = rawHost.trim().toLowerCase();
   const port = options?.port ?? 3000;
@@ -59,8 +65,17 @@ export function isValidHost(rawHost: string, options?: { port?: number; host?: s
 
   // Allowed base hosts on loopback
   const allowedBases = ["localhost", "127.0.0.1", "[::1]"];
-  if (configuredHost && !allowedBases.includes(configuredHost)) {
+  if (
+    configuredHost &&
+    !isLoopback(configuredHost) &&
+    configuredHost !== "0.0.0.0" &&
+    configuredHost !== "::"
+  ) {
     allowedBases.push(configuredHost);
+  }
+  for (const allowedHost of options?.allowedHosts ?? []) {
+    const normalized = allowedHost.trim().toLowerCase();
+    if (normalized && !allowedBases.includes(normalized)) allowedBases.push(normalized);
   }
 
   // Exact matching list: base with configured port, or bare base
@@ -372,6 +387,10 @@ const RunsQuerySchema = z.object({
   limit: z.coerce.number().int().positive().optional(),
 });
 
+const InvoiceReviewsQuerySchema = z.object({
+  limit: z.coerce.number().int().positive().max(100).optional(),
+});
+
 const ApprovalBodySchema = z.object({
   decision: z.enum(["approve", "reject"]),
   note: z.string().optional(),
@@ -417,10 +436,31 @@ const ForkBodySchema = z
 
 export function createApiApp(options: CreateApiOptions): Hono {
   const { engine, pool } = options;
-  const configuredCorsOrigin = options.corsOrigin ?? "http://localhost:5173";
+  const configuredCorsOrigins = [
+    ...(options.corsOrigins ?? []),
+    ...(options.corsOrigin ? [options.corsOrigin] : []),
+    ...(process.env.CORS_ORIGINS ?? "").split(","),
+    ...(process.env.CORS_ORIGIN ? [process.env.CORS_ORIGIN] : []),
+  ]
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (configuredCorsOrigins.length === 0) configuredCorsOrigins.push("http://localhost:5173");
+  const corsOrigins = new Set(configuredCorsOrigins);
+  const allowedHosts = [
+    ...(options.allowedHosts ?? []),
+    ...(process.env.API_ALLOWED_HOSTS ?? "").split(","),
+    process.env.RENDER_EXTERNAL_HOSTNAME ?? "",
+  ]
+    .map((allowedHost) => allowedHost.trim())
+    .filter(Boolean);
   const MAX_LIMIT = options.maxLimit ?? 50;
   const host = options.host ?? "127.0.0.1";
   const apiToken = options.apiToken ?? process.env.API_TOKEN;
+  const requireAuthForReads = options.requireAuthForReads ?? process.env.API_AUTH_READS === "true";
+
+  if (requireAuthForReads && !apiToken) {
+    throw new Error("API_AUTH_READS requires API_TOKEN to be configured.");
+  }
 
   if (host !== "127.0.0.1") {
     console.warn(
@@ -439,7 +479,10 @@ export function createApiApp(options: CreateApiOptions): Hono {
   // DNS Rebinding Protection: validate Host header for ALL routes
   app.use("*", async (c, next) => {
     const rawHost = c.req.header("host") || new URL(c.req.url).host;
-    if (!rawHost || !isValidHost(rawHost, { port: options.port, host: options.host })) {
+    if (
+      !rawHost ||
+      !isValidHost(rawHost, { port: options.port, host: options.host, allowedHosts })
+    ) {
       return c.json({ error: "Forbidden: invalid Host header (DNS rebinding protection)" }, 403);
     }
     await next();
@@ -451,10 +494,7 @@ export function createApiApp(options: CreateApiOptions): Hono {
     cors({
       origin: (origin) => {
         if (!origin) return null;
-        if (origin === configuredCorsOrigin) {
-          return configuredCorsOrigin;
-        }
-        return null;
+        return origin && corsOrigins.has(origin) ? origin : null;
       },
     }),
   );
@@ -462,7 +502,10 @@ export function createApiApp(options: CreateApiOptions): Hono {
   // Authentication middleware for mutating endpoints
   app.use("*", async (c, next) => {
     const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method.toUpperCase());
-    if (isMutating && apiToken) {
+    const requiresAuthentication =
+      c.req.method.toUpperCase() !== "OPTIONS" &&
+      (isMutating || (requireAuthForReads && c.req.path !== "/health"));
+    if (requiresAuthentication && apiToken) {
       const authHeader = c.req.header("Authorization");
       if (!authHeader?.startsWith("Bearer ")) {
         return c.json({ error: "Unauthorized" }, 401);
@@ -561,6 +604,41 @@ export function createApiApp(options: CreateApiOptions): Hono {
 
     const runId = await engine.startRun(workflowType, input);
     return c.json(redactApiOutput({ runId }), 201);
+  });
+
+  app.get("/invoice-reviews", async (c) => {
+    const parseResult = InvoiceReviewsQuerySchema.safeParse(c.req.query());
+    if (!parseResult.success) {
+      return c.json({ error: "Validation failed", issues: parseResult.error.issues }, 400);
+    }
+
+    const limit = Math.min(parseResult.data.limit ?? 50, 100);
+    const [reviewsResult, countResult] = await Promise.all([
+      pool.query(
+        `SELECT split_part(workflow_key, ':', 1) AS "runId",
+                invoice_number AS "invoiceNumber",
+                vendor,
+                amount,
+                risk_level AS "riskLevel",
+                status,
+                approval_mode AS "approvalMode",
+                items,
+                approval_note AS "approvalNote",
+                created_at AS "createdAt"
+         FROM invoice_reviews
+         ORDER BY created_at DESC
+         LIMIT $1`,
+        [limit],
+      ),
+      pool.query<{ count: string }>("SELECT count(*) FROM invoice_reviews"),
+    ]);
+
+    return c.json(
+      redactApiOutput({
+        reviews: reviewsResult.rows,
+        total: Number.parseInt(countResult.rows[0]?.count ?? "0", 10),
+      }),
+    );
   });
 
   /**

@@ -18,6 +18,7 @@ RUN pnpm install --frozen-lockfile
 COPY packages/engine packages/engine
 COPY packages/api packages/api
 COPY packages/ui packages/ui
+COPY workflows workflows
 
 RUN pnpm --filter @durable/engine build \
  && pnpm --filter @durable/api build \
@@ -35,8 +36,10 @@ RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /app/packages/engine/dist packages/engine/dist
 COPY --from=build /app/packages/engine/migrations packages/engine/migrations
 COPY --from=build /app/packages/api/dist packages/api/dist
+COPY --from=build /app/workflows workflows
 
 EXPOSE 3000
+USER node
 CMD ["node", "packages/api/dist/server.js"]
 
 FROM nginx:1.27-alpine AS ui

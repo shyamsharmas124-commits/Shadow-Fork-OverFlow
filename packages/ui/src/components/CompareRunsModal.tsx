@@ -1,6 +1,7 @@
 import { ArrowRight, GitCompare, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getEffects, getRun } from "../api.js";
+import { useApiToken } from "../auth.js";
 import type { EffectDiffItem, EffectDiffResponse, RunDetail, RunSummary } from "../types.js";
 import { useDialogA11y } from "../utils/useDialogA11y.js";
 import { DiffView } from "./DiffView.js";
@@ -21,6 +22,7 @@ export function CompareRunsModal({
   initialRunA,
   initialRunB,
 }: CompareRunsModalProps) {
+  const apiToken = useApiToken();
   const dialogRef = useDialogA11y(isOpen, onClose);
   const [runAId, setRunAId] = useState<string>(initialRunA || runs[0]?.id || "");
   const [runBId, setRunBId] = useState<string>(initialRunB || runs[1]?.id || runs[0]?.id || "");
@@ -40,14 +42,14 @@ export function CompareRunsModal({
     setError(null);
     try {
       // Check if Run B is a fork of Run A
-      const runB = await getRun(runBId);
+      const runB = await getRun(runBId, apiToken || undefined);
       setRunBDetail(runB);
       if (runB.parentRunId === runAId) {
-        const effects = await getEffects(runBId);
+        const effects = await getEffects(runBId, apiToken || undefined);
         setDiffData(effects);
       } else {
         // Construct an ad-hoc comparison from both runs' events
-        const runA = await getRun(runAId);
+        const runA = await getRun(runAId, apiToken || undefined);
         const stepsA = runA.events.filter(
           (e) => e.type === "StepCompleted" || e.type === "StepFailed",
         );
@@ -120,7 +122,7 @@ export function CompareRunsModal({
     } finally {
       setIsLoading(false);
     }
-  }, [runAId, runBId]);
+  }, [runAId, runBId, apiToken]);
 
   useEffect(() => {
     if (isOpen && runAId && runBId) {

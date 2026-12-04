@@ -1,0 +1,3 @@
+Vendor: Acme Example
+Invoice Number: INV-2026-01
+Total: $1250.00

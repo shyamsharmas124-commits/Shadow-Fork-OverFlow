@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  FileText,
   GitBranch,
   GitCompare,
   HelpCircle,
@@ -22,6 +23,7 @@ import { ApprovalInbox } from "./components/ApprovalInbox.js";
 import { CommandPalette } from "./components/CommandPalette.js";
 import { CompareRunsModal } from "./components/CompareRunsModal.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
+import { InvoiceReviewsView } from "./components/InvoiceReviewsView.js";
 import { LivePollingControl, type PollingSpeed } from "./components/LivePollingControl.js";
 import { RunDetail } from "./components/RunDetail.js";
 import { RunList } from "./components/RunList.js";
@@ -69,10 +71,12 @@ export function App() {
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
   const [showWorkersModal, setShowWorkersModal] = useState<boolean>(false);
   const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
-  const [currentView, setCurrentView] = useState<"registry" | "approvals">("registry");
+  const [currentView, setCurrentView] = useState<"registry" | "approvals" | "invoices">("registry");
 
   // In-memory token management (strictly held in memory, never persisted to disk or localStorage)
   const [inMemoryToken, setInMemoryToken] = useState<string>("");
+  const [tokenDraft, setTokenDraft] = useState<string>("");
+  const [tokenVersion, setTokenVersion] = useState<number>(0);
   const [showTokenInput, setShowTokenInput] = useState<boolean>(false);
   const [revealToken, setRevealToken] = useState<boolean>(false);
 
@@ -132,10 +136,10 @@ export function App() {
     refetch: refetchRuns,
     isFetching,
   } = useQuery({
-    queryKey: ["all-runs"],
+    queryKey: ["all-runs", tokenVersion],
     queryFn: async () => {
       try {
-        const res = await getRuns({ limit: 50 });
+        const res = await getRuns({ limit: 50 }, inMemoryToken || undefined);
         setBackoffMs(0);
         setLastSyncAt(new Date());
         return res;
@@ -164,8 +168,8 @@ export function App() {
   );
   const detailQueries = useQueries({
     queries: runningIds.map((id) => ({
-      queryKey: ["run", id],
-      queryFn: () => getRun(id),
+      queryKey: ["run", id, tokenVersion],
+      queryFn: () => getRun(id, inMemoryToken || undefined),
       refetchInterval: pollInterval,
       staleTime: 2000,
     })),
@@ -267,6 +271,7 @@ export function App() {
 
   const onRegistry = currentView === "registry" && !selectedRunId;
   const onApprovals = currentView === "approvals" && !selectedRunId;
+  const onInvoices = currentView === "invoices" && !selectedRunId;
 
   const navClass = (active: boolean) =>
     `inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border cursor-pointer transition-colors ${
@@ -278,7 +283,7 @@ export function App() {
   const headerBtn = "btn max-lg:btn-icon";
 
   return (
-    <AuthTokenProvider token={inMemoryToken}>
+    <AuthTokenProvider token={inMemoryToken} version={tokenVersion}>
       <div className="min-h-screen bg-[var(--bg-page)] text-[var(--ink-primary)] font-mono flex flex-col">
         <a href="#main-content" className="skip-link">
           Skip to main content
@@ -400,9 +405,12 @@ export function App() {
               <button
                 type="button"
                 data-testid="token-status-indicator"
-                onClick={() => setShowTokenInput(true)}
+                onClick={() => {
+                  setTokenDraft(inMemoryToken);
+                  setShowTokenInput(true);
+                }}
                 aria-label={inMemoryToken ? "API token set" : "Set API token"}
-                title="API token (kept in memory only, needed for approvals and forks when the API is protected)"
+                title="API token (kept in memory only; used for protected reads and changes)"
                 className={headerBtn}
               >
                 <KeyRound
@@ -412,6 +420,19 @@ export function App() {
                 <span className="hidden xl:inline">
                   {inMemoryToken ? "Token set" : "API token"}
                 </span>
+              </button>
+              <button
+                type="button"
+                data-testid="nav-invoices-btn"
+                aria-current={onInvoices ? "page" : undefined}
+                onClick={() => {
+                  setCurrentView("invoices");
+                  if (selectedRunId) handleBack();
+                }}
+                className={navClass(onInvoices)}
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                Invoices
               </button>
 
               <button
@@ -480,8 +501,18 @@ export function App() {
                   refetchRuns();
                 }}
               />
+            ) : currentView === "invoices" ? (
+              <InvoiceReviewsView onSelectRun={handleSelectRun} pollInterval={pollInterval} />
             ) : (
-              <RunList onSelectRun={handleSelectRun} pollInterval={pollInterval} />
+              <RunList
+                onSelectRun={handleSelectRun}
+                onRunStarted={(runId) => {
+                  addToast("success", `Invoice review started: ${runId.slice(0, 8)}...`);
+                  void refetchRuns();
+                  handleSelectRun(runId);
+                }}
+                pollInterval={pollInterval}
+              />
             )}
           </ErrorBoundary>
         </main>
@@ -527,8 +558,11 @@ export function App() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const nextToken = tokenDraft.trim();
+                setInMemoryToken(nextToken);
+                setTokenVersion((version) => version + 1);
                 closeToken();
-                addToast("success", inMemoryToken ? "Token loaded in memory" : "Token cleared");
+                addToast("success", nextToken ? "Token loaded in memory" : "Token cleared");
               }}
               className="animate-modal-in w-full max-w-md bg-[var(--bg-panel)] border border-[var(--border-hairline)] p-4 flex flex-col gap-3 text-xs text-[var(--ink-primary)]"
             >
@@ -551,7 +585,7 @@ export function App() {
               </div>
 
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Needed to approve gates and fork runs when the API is protected with{" "}
+                Needed to read runs and to approve or fork when the API is protected with{" "}
                 <code>API_TOKEN</code>. Held in memory only: it is never written to localStorage,
                 cookies or the URL, and is forgotten when you close or reload this tab.
               </p>
@@ -568,8 +602,8 @@ export function App() {
                     type={revealToken ? "text" : "password"}
                     autoComplete="off"
                     spellCheck={false}
-                    value={inMemoryToken}
-                    onChange={(e) => setInMemoryToken(e.target.value)}
+                    value={tokenDraft}
+                    onChange={(e) => setTokenDraft(e.target.value)}
                     placeholder="Paste API_TOKEN here"
                     className="field flex-1 min-w-0"
                   />
@@ -596,6 +630,8 @@ export function App() {
                     data-testid="clear-token-btn"
                     onClick={() => {
                       setInMemoryToken("");
+                      setTokenDraft("");
+                      setTokenVersion((version) => version + 1);
                       addToast("info", "In-memory API token cleared");
                     }}
                     className="text-xs text-[var(--status-failed-fg)] hover:underline cursor-pointer"

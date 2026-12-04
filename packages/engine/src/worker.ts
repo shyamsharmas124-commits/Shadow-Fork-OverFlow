@@ -12,6 +12,8 @@ export interface WorkerOptions {
   clock?: Clock;
   reapErrorThrottleMs?: number;
   onReapError?: (err: unknown) => void;
+  tickErrorThrottleMs?: number;
+  onTickError?: (err: unknown) => void;
   /** Test-only hook: invoked before StepCompleted is committed. Gated by NODE_ENV === 'test'. */
   __testHookBeforeStepCommit?: (stepName: string, attempt: number) => Promise<void> | void;
 }
@@ -25,6 +27,8 @@ export class Worker {
   private readonly options: WorkerOptions;
   private lastReapErrorLoggedAt = 0;
   private readonly reapErrorThrottleMs: number;
+  private lastTickErrorLoggedAt = 0;
+  private readonly tickErrorThrottleMs: number;
 
   public lastFencingError?: FencingError;
 
@@ -44,6 +48,7 @@ export class Worker {
     this.pollIntervalMs = options.pollIntervalMs ?? 50;
     this.clock = options.clock ?? engine.getClock() ?? new SystemClock();
     this.reapErrorThrottleMs = options.reapErrorThrottleMs ?? 5000;
+    this.tickErrorThrottleMs = options.tickErrorThrottleMs ?? 5000;
   }
 
   get isRunning(): boolean {
@@ -129,8 +134,11 @@ export class Worker {
             await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
           }
         } catch (err) {
-          if (process.env.DEBUG_WORKER) {
+          const nowMs = Date.now();
+          if (nowMs - this.lastTickErrorLoggedAt >= this.tickErrorThrottleMs) {
+            this.lastTickErrorLoggedAt = nowMs;
             console.error(`[Worker ${this.workerId}] tick error:`, err);
+            this.options.onTickError?.(err);
           }
           if (!this.running) break;
           await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
@@ -144,11 +152,13 @@ export class Worker {
    */
   async stop(): Promise<void> {
     this.running = false;
+    // Keep heartbeats alive while the active tick drains so a graceful deployment does
+    // not let another worker steal a lease from work that is about to commit.
+    await this.loopPromise;
     for (const timer of this.heartbeatTimers) {
       clearInterval(timer);
     }
     this.heartbeatTimers.clear();
-    await this.loopPromise;
   }
 
   /**

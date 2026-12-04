@@ -151,6 +151,17 @@ External effect requests captured by shadow connectors are redacted at **write-t
 
 > **cURL Exporter Verification**: Bash commands are executed and verified in sandbox tests against local HTTP counting servers. PowerShell commands (`pwsh`) are not executed in automated CI test runs because `pwsh` is not available in the test runner environment (`pwsh: not found`), and are labeled "not executed in tests".
 
+### API access control
+
+When `API_TOKEN` is set, all mutating routes require `Authorization: Bearer <API_TOKEN>`. Set
+`API_AUTH_READS=true` to require the same token for every API route except `/health`. The Docker
+Compose deployment enables this setting. Without it, read routes remain public for local
+development; do not expose that configuration beyond a trusted loopback or authenticated proxy.
+
+The token is a single shared operator credential, not user identity or role-based access control.
+For a multi-user deployment, put the inspector and API behind an identity-aware reverse proxy or
+SSO gateway. Read-time redaction is best-effort and does not make run payloads safe to expose.
+
 ---
 
 ## Claims & Verification Matrix
@@ -194,6 +205,50 @@ Every architectural and behavioral claim in this specification is backed by exec
 
 ## Quick Start
 
+For a hosted demo with Render (API, worker, and PostgreSQL) plus Vercel (web UI), see
+[docs/DEPLOY-RENDER-VERCEL.md](docs/DEPLOY-RENDER-VERCEL.md).
+
+### Docker Compose deployment
+
+```bash
+cp .env.example .env
+# Fill POSTGRES_PASSWORD and API_TOKEN with different random secrets.
+docker compose up --build -d
+```
+
+The stack applies migrations, starts the API and a separate worker, and serves the inspector on
+`http://127.0.0.1:8081` by default (`UI_PORT` changes the host port). It registers a safe
+`invoice_review` workflow with two approval modes. `invoice` (default) makes one decision for the
+whole invoice based on its total. `per_product` makes a separate decision for each product line;
+each line at or above `INVOICE_APPROVAL_THRESHOLD` pauses for review, while lower lines are auto-
+approved. It records decisions but does not charge cards or contact external services. Enter the
+`API_TOKEN` value in the inspector's in-memory token control to read runs and submit changes.
+The **Invoices** view lists saved reviews and links back to their workflow runs. Duplicate vendor and
+invoice-number pairs are prevented in PostgreSQL, including case and surrounding-space variations.
+
+To start a review from the inspector, click **New invoice review**, enter a vendor, invoice number,
+and product lines, then choose whether approval applies to the whole invoice or each product. The
+form calculates the invoice total from its product lines. For CLI use, run this PowerShell command
+from the project folder (replace the sample with synthetic data); it reads the bearer token from
+`.env` without printing it:
+
+```powershell
+.\scripts\start-invoice-review.ps1 -InvoicePath .\examples\invoice-review.txt
+```
+
+To try separate product decisions with synthetic data, run:
+
+```powershell
+.\scripts\start-invoice-review.ps1 -InvoicePath .\examples\invoice-review-multiple-products.txt -ApprovalMode per_product
+```
+
+Open the returned run ID in the inspector at `http://127.0.0.1:8081` to approve or reject invoices
+or product lines that reach the threshold. Raw invoice text is part of the engine's run input, so use
+synthetic data until retention, access, and privacy requirements are configured for your deployment.
+
+PostgreSQL is not published to the host. For remote access, terminate TLS at a trusted reverse
+proxy and restrict access to the inspector/API; the Compose port bindings are loopback-only.
+
 ### 1. Installation & Migrations
 ```bash
 # Install monorepo dependencies
@@ -202,7 +257,7 @@ pnpm install
 # Configure PostgreSQL connection
 export DATABASE_URL=postgres://postgres:postgres@localhost:5432/durable
 
-# Apply migrations (001_init.sql, 002_fork_edit.sql, 003_run_mode.sql)
+# Apply migrations (001_init.sql through 007_invoice_deduplication.sql)
 pnpm --filter @durable/engine migrate
 ```
 
@@ -244,13 +299,15 @@ Open **http://localhost:5173** to inspect execution runs, event timelines, appro
 | Method | Endpoint | Description | Auth Required |
 |---|---|---|---|
 | `GET` | `/health` | Health check endpoint | No |
-| `GET` | `/runs` | List runs with status, timing, and mode filters | No (on loopback) |
-| `POST` | `/runs` | Start a new workflow run | Yes (`Bearer <API_TOKEN>`) |
-| `GET` | `/runs/:id` | Get run details, event stream, and active tasks | No (on loopback) |
-| `POST` | `/runs/:id/fork` | Fork run at sequence *N* in shadow mode | Yes (`Bearer <API_TOKEN>`) |
-| `POST` | `/runs/:id/resume` | Resume stalled or failed runs | Yes (`Bearer <API_TOKEN>`) |
-| `POST` | `/runs/:id/approvals/:name` | Submit human approval decision (`approve`/`reject`) | Yes (`Bearer <API_TOKEN>`) |
-| `GET` | `/runs/:id/effects` | Side-by-side diff between parent and shadow fork | No (on loopback) |
+| `GET` | `/runs` | List runs with status, timing, and mode filters | `API_TOKEN` when `API_AUTH_READS=true` |
+| `GET` | `/invoice-reviews` | List persisted invoice decisions | `API_TOKEN` when `API_AUTH_READS=true` |
+| `POST` | `/runs` | Start a new workflow run | `API_TOKEN` when configured |
+| `GET` | `/runs/:id` | Get run details, event stream, and active tasks | `API_TOKEN` when `API_AUTH_READS=true` |
+| `POST` | `/runs/:id/fork` | Fork run at sequence *N* in shadow mode | `API_TOKEN` when configured |
+| `POST` | `/runs/:id/resume` | Resume stalled or failed runs | `API_TOKEN` when configured |
+| `POST` | `/runs/:id/approvals/:name` | Submit human approval decision (`approve`/`reject`) | `API_TOKEN` when configured |
+| `GET` | `/runs/:id/effects` | Side-by-side diff between parent and shadow fork | `API_TOKEN` when `API_AUTH_READS=true` |
+| `GET` | `/workers` | Worker and active lease status | `API_TOKEN` when `API_AUTH_READS=true` |
 
 ---
 

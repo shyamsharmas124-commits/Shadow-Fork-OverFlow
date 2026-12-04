@@ -5,6 +5,7 @@
   "scripts": {
     "build": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm --filter @durable/ui build",
     "api": "pnpm --filter @durable/api dev",
+    "worker": "pnpm --filter @durable/engine build && pnpm --filter @durable/api build && pnpm --filter @durable/api worker:dev",
     "ui": "pnpm --filter @durable/ui dev",
     "migrate": "pnpm --filter @durable/engine migrate",
     "demo": "tsx packages/demo/src/run-demo.ts",

@@ -20,6 +20,33 @@ export interface RunsResponse {
   total: number;
 }
 
+export interface InvoiceReviewItem {
+  name: string;
+  amount: number | string;
+  riskLevel: "low" | "medium" | "high";
+  decision: "approve" | "reject";
+  status: "approved" | "rejected";
+  note: string | null;
+}
+
+export interface InvoiceReview {
+  runId: string;
+  invoiceNumber: string;
+  vendor: string;
+  amount: number | string;
+  riskLevel: "low" | "medium" | "high";
+  status: "approved" | "rejected" | "partially_approved";
+  approvalMode: "invoice" | "per_product";
+  items: InvoiceReviewItem[];
+  approvalNote: string | null;
+  createdAt: string;
+}
+
+export interface InvoiceReviewsResponse {
+  reviews: InvoiceReview[];
+  total: number;
+}
+
 export interface RunEvent {
   seq: number;
   type: string;

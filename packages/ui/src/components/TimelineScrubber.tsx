@@ -53,10 +53,19 @@ export const TimelineScrubber = memo(function TimelineScrubber({
     const eventsUpToNow = sortedEvents.slice(0, activeIndex + 1);
     const completedSteps = eventsUpToNow.filter((e) => e.type === "StepCompleted").length;
     const effects = eventsUpToNow.filter((e) => e.type === "EffectCaptured").length;
-    const hasFailed = eventsUpToNow.some((e) => e.type === "RunFailed" || e.type === "StepFailed");
-    const isCompleted = eventsUpToNow.some((e) => e.type === "RunCompleted");
-
-    const status = hasFailed ? "Failed" : isCompleted ? "Completed" : "Running";
+    const lastLifecycleEvent = [...eventsUpToNow]
+      .reverse()
+      .find((event) =>
+        ["RunStarted", "RunResumed", "RunFailed", "RunCompleted"].includes(event.type),
+      );
+    const status =
+      lastLifecycleEvent?.type === "RunCompleted"
+        ? "Completed"
+        : lastLifecycleEvent?.type === "RunFailed"
+          ? "Failed"
+          : lastLifecycleEvent
+            ? "Running"
+            : "Idle";
     const payload = (current.payload ?? {}) as { name?: string; stepName?: string };
     const stepName = payload.name || payload.stepName || current.type;
 

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { memo, useState } from "react";
 import { getEffects, getRun, submitApprovalApi } from "../api.js";
-import { useApiToken } from "../auth.js";
+import { useApiToken, useApiTokenVersion } from "../auth.js";
 import type { RunEvent, RunSummary } from "../types.js";
 import { formatDate } from "../utils/date.js";
 import { Badge, ModeBadge, StatusBadge } from "./Badge.js";
@@ -46,6 +46,7 @@ export const RunDetail = memo(function RunDetail({
   pollInterval = 5000,
 }: RunDetailProps) {
   const apiToken = useApiToken();
+  const tokenVersion = useApiTokenVersion();
   const [selectedEvent, setSelectedEvent] = useState<RunEvent | null>(null);
   const [isForkModalOpen, setIsForkModalOpen] = useState<boolean>(false);
   const [forkTargetEvent, setForkTargetEvent] = useState<RunEvent | null>(null);
@@ -64,14 +65,14 @@ export const RunDetail = memo(function RunDetail({
     error: runError,
     refetch,
   } = useQuery({
-    queryKey: ["run", runId],
-    queryFn: () => getRun(runId),
+    queryKey: ["run", runId, tokenVersion],
+    queryFn: () => getRun(runId, apiToken || undefined),
     refetchInterval: pollInterval,
   });
 
   const { data: effects } = useQuery({
-    queryKey: ["effects", runId],
-    queryFn: () => getEffects(runId),
+    queryKey: ["effects", runId, tokenVersion],
+    queryFn: () => getEffects(runId, apiToken || undefined),
     enabled: !!run,
   });
 

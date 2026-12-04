@@ -1,13 +1,52 @@
-import type { EffectDiffResponse, RunDetail, RunsResponse, WorkersResponse } from "./types.js";
+import type {
+  EffectDiffResponse,
+  InvoiceReviewsResponse,
+  RunDetail,
+  RunsResponse,
+  WorkersResponse,
+} from "./types.js";
 
 // Same-origin by default; override at build time with VITE_API_BASE for split deployments.
 const API_BASE = (import.meta.env.VITE_API_BASE ?? "/api").replace(/\/+$/, "");
 
-export async function getRuns(params?: {
-  status?: string;
-  mode?: string;
-  limit?: number;
-}): Promise<RunsResponse> {
+function authHeaders(apiToken?: string): Record<string, string> {
+  return apiToken ? { Authorization: `Bearer ${apiToken}` } : {};
+}
+
+function assertReadResponse(res: Response, resource: string): void {
+  if (res.status === 401) {
+    throw new Error("Unauthorized. Set or check the API token in the dashboard header.");
+  }
+  if (!res.ok) throw new Error(`Failed to fetch ${resource}: ${res.statusText}`);
+}
+
+export async function startWorkflowRun(
+  workflowType: string,
+  input: unknown,
+  apiToken?: string,
+): Promise<{ runId: string }> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (apiToken) headers.Authorization = `Bearer ${apiToken}`;
+  const res = await fetch(`${API_BASE}/runs`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ workflowType, input }),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.error || `Workflow start failed: ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export async function getRuns(
+  params?: {
+    status?: string;
+    mode?: string;
+    limit?: number;
+  },
+  apiToken?: string,
+): Promise<RunsResponse> {
   const query = new URLSearchParams();
   if (params?.status) query.set("status", params.status);
   if (params?.mode) query.set("mode", params.mode);
@@ -15,26 +54,31 @@ export async function getRuns(params?: {
 
   const qs = query.toString();
   const url = `${API_BASE}/runs${qs ? `?${qs}` : ""}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch runs: ${res.statusText}`);
-  }
+  const res = await fetch(url, { headers: authHeaders(apiToken) });
+  assertReadResponse(res, "runs");
   return res.json();
 }
 
-export async function getRun(id: string): Promise<RunDetail> {
-  const res = await fetch(`${API_BASE}/runs/${id}`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch run ${id}: ${res.statusText}`);
-  }
+export async function getInvoiceReviews(
+  limit = 50,
+  apiToken?: string,
+): Promise<InvoiceReviewsResponse> {
+  const res = await fetch(`${API_BASE}/invoice-reviews?limit=${limit}`, {
+    headers: authHeaders(apiToken),
+  });
+  assertReadResponse(res, "invoice reviews");
   return res.json();
 }
 
-export async function getEffects(id: string): Promise<EffectDiffResponse> {
-  const res = await fetch(`${API_BASE}/runs/${id}/effects`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch effects for run ${id}: ${res.statusText}`);
-  }
+export async function getRun(id: string, apiToken?: string): Promise<RunDetail> {
+  const res = await fetch(`${API_BASE}/runs/${id}`, { headers: authHeaders(apiToken) });
+  assertReadResponse(res, `run ${id}`);
+  return res.json();
+}
+
+export async function getEffects(id: string, apiToken?: string): Promise<EffectDiffResponse> {
+  const res = await fetch(`${API_BASE}/runs/${id}/effects`, { headers: authHeaders(apiToken) });
+  assertReadResponse(res, `effects for run ${id}`);
   return res.json();
 }
 
@@ -102,11 +146,9 @@ export async function submitApprovalApi(
   return res.json();
 }
 
-export async function getWorkersApi(): Promise<WorkersResponse> {
-  const res = await fetch(`${API_BASE}/workers`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch workers: ${res.statusText}`);
-  }
+export async function getWorkersApi(apiToken?: string): Promise<WorkersResponse> {
+  const res = await fetch(`${API_BASE}/workers`, { headers: authHeaders(apiToken) });
+  assertReadResponse(res, "workers");
   return res.json();
 }
 

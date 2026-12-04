@@ -1,32 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, GitFork, RefreshCw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, GitFork, Plus, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
 import { getRuns } from "../api.js";
+import { useApiToken, useApiTokenVersion } from "../auth.js";
 import { formatDate } from "../utils/date.js";
 import { ModeBadge, StatusBadge } from "./Badge.js";
 import { MetricsStrip } from "./MetricsStrip.js";
 import { RunListSkeleton } from "./Skeleton.js";
+import { StartInvoiceReviewModal } from "./StartInvoiceReviewModal.js";
 
 interface RunListProps {
   onSelectRun: (id: string) => void;
+  onRunStarted?: (id: string) => void;
   /** Polling interval in ms, or false to pause. Defaults to 5s. */
   pollInterval?: number | false;
 }
 
-export function RunList({ onSelectRun, pollInterval = 5000 }: RunListProps) {
+export function RunList({ onSelectRun, onRunStarted, pollInterval = 5000 }: RunListProps) {
+  const apiToken = useApiToken();
+  const tokenVersion = useApiTokenVersion();
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [modeFilter, setModeFilter] = useState<string>("");
   const [page, setPage] = useState<number>(1);
+  const [isStartModalOpen, setIsStartModalOpen] = useState(false);
   const pageSize = 10;
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["runs", statusFilter, modeFilter],
+    queryKey: ["runs", statusFilter, modeFilter, tokenVersion],
     queryFn: () =>
-      getRuns({
-        status: statusFilter || undefined,
-        mode: modeFilter || undefined,
-        limit: 50,
-      }),
+      getRuns(
+        {
+          status: statusFilter || undefined,
+          mode: modeFilter || undefined,
+          limit: 50,
+        },
+        apiToken || undefined,
+      ),
     refetchInterval: pollInterval,
   });
 
@@ -106,18 +115,31 @@ export function RunList({ onSelectRun, pollInterval = 5000 }: RunListProps) {
           )}
         </div>
 
-        <button
-          type="button"
-          data-testid="refresh-runs-btn"
-          onClick={() => refetch()}
-          className="btn"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="new-invoice-review-btn"
+            onClick={() => setIsStartModalOpen(true)}
+            disabled={!apiToken}
+            title={apiToken ? "Start an invoice review" : "Set the API token to start a review"}
+            className="btn btn-primary"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            New invoice review
+          </button>
+          <button
+            type="button"
+            data-testid="refresh-runs-btn"
+            onClick={() => refetch()}
+            className="btn"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Dense Registry Table */}
@@ -293,6 +315,13 @@ export function RunList({ onSelectRun, pollInterval = 5000 }: RunListProps) {
           </div>
         )}
       </div>
+      {isStartModalOpen && (
+        <StartInvoiceReviewModal
+          isOpen={isStartModalOpen}
+          onClose={() => setIsStartModalOpen(false)}
+          onStarted={(runId) => onRunStarted?.(runId)}
+        />
+      )}
     </div>
   );
 }

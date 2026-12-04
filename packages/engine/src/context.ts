@@ -366,7 +366,7 @@ export class RunContext implements Ctx {
     const httpConnector =
       stepMode === "shadow"
         ? new ShadowHttpConnector(() => wouldHaveResult)
-        : new LiveHttpConnector();
+        : new LiveHttpConnector(abortController.signal);
 
     const sqlConnector =
       stepMode === "shadow" ? new ShadowSqlConnector(this.pool) : new LiveSqlConnector(this.pool);

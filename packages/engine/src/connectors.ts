@@ -6,6 +6,7 @@ export interface HttpRequest {
   method?: string;
   headers?: Record<string, string>;
   body?: unknown;
+  signal?: AbortSignal;
 }
 
 export interface HttpResponse {
@@ -202,6 +203,8 @@ export function redactPayload(body: unknown): unknown {
 export class LiveHttpConnector implements HttpConnector {
   public callCount = 0;
 
+  constructor(private readonly stepSignal?: AbortSignal) {}
+
   async fetch(req: HttpRequest): Promise<HttpResponse> {
     this.callCount++;
     const method = req.method ?? "GET";
@@ -215,6 +218,7 @@ export class LiveHttpConnector implements HttpConnector {
       method,
       headers,
       body: method === "GET" || method === "HEAD" ? undefined : body,
+      signal: req.signal ?? this.stepSignal,
     });
 
     const resHeaders: Record<string, string> = {};

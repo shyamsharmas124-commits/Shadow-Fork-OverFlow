@@ -1,6 +1,7 @@
 import { Clock, Cpu, RefreshCw, Server, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getWorkersApi } from "../api.js";
+import { useApiToken } from "../auth.js";
 import type { ActiveLeaseInfo, WorkerInfo } from "../types.js";
 import { formatTimeAgo } from "../utils/date.js";
 import { useDialogA11y } from "../utils/useDialogA11y.js";
@@ -11,6 +12,7 @@ interface WorkerPoolViewProps {
 }
 
 export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
+  const apiToken = useApiToken();
   const dialogRef = useDialogA11y(isOpen, onClose);
   const [workers, setWorkers] = useState<WorkerInfo[]>([]);
   const [activeLeases, setActiveLeases] = useState<ActiveLeaseInfo[]>([]);
@@ -23,7 +25,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getWorkersApi();
+      const data = await getWorkersApi(apiToken || undefined);
       setWorkers(data.workers);
       setActiveLeases(data.activeLeases);
       setTotalWorkers(data.totalWorkers);
@@ -33,7 +35,7 @@ export function WorkerPoolView({ isOpen, onClose }: WorkerPoolViewProps) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [apiToken]);
 
   useEffect(() => {
     if (isOpen) {
