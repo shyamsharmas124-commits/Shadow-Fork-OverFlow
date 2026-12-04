@@ -25,9 +25,11 @@ current [Neon plan limits](https://neon.com/docs/introduction/plans).
 
 1. In Render, choose **New → Blueprint**, connect this repository, select branch
    `main`, and use the root `render.yaml`.
-2. During setup, provide the pooled Neon string for `DATABASE_URL` and the direct
-   Neon string for `MIGRATION_DATABASE_URL`. The Blueprint generates `API_TOKEN`
-   automatically.
+2. During setup, provide the pooled Neon string for `DATABASE_URL`, the direct
+   Neon string for `MIGRATION_DATABASE_URL`, and a temporary placeholder such as
+   `https://placeholder.invalid` for `CORS_ORIGINS`. The Blueprint generates
+   `API_TOKEN` automatically. Replace the CORS value after Vercel gives you the
+   production URL.
 3. Confirm the only Render resource is `durable-api` on the **Free** plan. It runs the
    API and durable worker together and applies database migrations before startup.
    Render does not offer free background-worker instances, so the combined process
@@ -53,7 +55,8 @@ and keep usage within the included allowance.
    intend to test preview deployments against the demo API.
 4. Copy Vercel's stable production origin, such as
    `https://your-project.vercel.app`, into Render's `CORS_ORIGINS` setting. Save and
-   redeploy the Render service.
+   redeploy the Render service. The value is supplied through Render rather than
+   hardcoded in the Blueprint, so later Blueprint syncs preserve it.
 5. Open the Vercel site. For the current private operator workflow, enter the Render
    `API_TOKEN` in the dashboard's token control. The token stays in browser memory for
    that tab. Never put it in Vercel as a `VITE_*` variable; Vite bundles those values

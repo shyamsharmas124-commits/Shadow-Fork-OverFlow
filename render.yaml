@@ -16,7 +16,7 @@ services:
       - key: API_AUTH_READS
         value: "true"
       - key: CORS_ORIGINS
-        value: https://your-vercel-project.vercel.app
+        sync: false
       - key: WORKFLOWS_MODULE
         value: workflows/index.mjs
       - key: INVOICE_APPROVAL_THRESHOLD
