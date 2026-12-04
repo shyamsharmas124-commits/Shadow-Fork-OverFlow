@@ -37,7 +37,8 @@ export async function migrate(pool: Pool): Promise<void> {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { default: pg } = await import("pg");
-  const connectionString = process.env.DATABASE_URL?.trim();
+  const connectionString =
+    process.env.MIGRATION_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim();
   const pool = connectionString ? new pg.Pool({ connectionString }) : new pg.Pool();
   await migrate(pool);
   await pool.end();

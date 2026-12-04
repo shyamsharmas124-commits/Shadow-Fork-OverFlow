@@ -33,3 +33,5 @@ services:
         value: "5000"
       - key: DATABASE_URL
         sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false

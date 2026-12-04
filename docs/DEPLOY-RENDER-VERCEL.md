@@ -7,9 +7,14 @@ Render Postgres or background-worker service is provisioned.
 ## Deploy the database first
 
 1. Create a free Neon project for this demo.
-2. Copy the **pooled** connection string for its main Postgres branch. Keep the
-   `sslmode=require` parameter. Treat the string as a password; never commit it or
-   paste it into chat.
+2. In Neon, open **Connect** and copy two connection strings for the main Postgres
+   branch: the **pooled** string for `DATABASE_URL`, then turn connection pooling off
+   and copy the **direct** string for `MIGRATION_DATABASE_URL`. Keep
+   `sslmode=require` in both. Treat both strings as passwords; never commit them or
+   paste them into chat.
+
+The app uses Neon's pooler for regular API and worker traffic. Database migrations
+use a direct connection because they hold a session-level advisory lock.
 
 Neon Free currently includes 100 CU-hours and 1 GB of storage per project, scales
 compute to zero after 5 minutes, and has no uptime SLA. This can support a low-traffic
@@ -20,8 +25,9 @@ current [Neon plan limits](https://neon.com/docs/introduction/plans).
 
 1. In Render, choose **New → Blueprint**, connect this repository, select branch
    `main`, and use the root `render.yaml`.
-2. During setup, provide the Neon pooled connection string when Render prompts for
-   `DATABASE_URL`. The Blueprint generates `API_TOKEN` automatically.
+2. During setup, provide the pooled Neon string for `DATABASE_URL` and the direct
+   Neon string for `MIGRATION_DATABASE_URL`. The Blueprint generates `API_TOKEN`
+   automatically.
 3. Confirm the only Render resource is `durable-api` on the **Free** plan. It runs the
    API and durable worker together and applies database migrations before startup.
    Render does not offer free background-worker instances, so the combined process
