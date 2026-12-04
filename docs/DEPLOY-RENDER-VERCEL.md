@@ -1,55 +1,85 @@
-# Deploy with Render and Vercel
+# Free portfolio deployment: Render, Neon, and Vercel
 
-This setup hosts the API and worker on Render, stores run history in Render Postgres,
-and serves the React inspector from Vercel. It uses exact host and CORS allowlists.
+This deployment uses Render's free web-service tier for the API and worker in one
+process, Neon's free PostgreSQL plan, and Vercel Hobby for the static UI. No paid
+Render Postgres or background-worker service is provisioned.
 
-## Before deploying
+## Deploy the database first
 
-1. Push this repository to a Git provider that both Render and Vercel can access.
-2. In Render, create a Blueprint from the repository root. Render reads `render.yaml`.
-   Review the three service plans before confirming: this Blueprint uses paid Render
-   instances so the worker stays online and the database does not expire. Render's
-   current default free Postgres database expires after 30 days and has no backups.
-3. Wait for `durable-api` to deploy and copy its public `https://...onrender.com` URL.
-4. In Vercel, import the same repository. Set the **Root Directory** to the repository
-   root, leave “Include files outside the root directory” enabled, and use the build
-   settings from `vercel.json`.
-5. In Vercel Project Settings → Environment Variables, set `VITE_API_BASE` to the
-   Render API URL, with no trailing slash (for example,
-   `https://durable-api.onrender.com`). Set it for Production and Preview if you want
-   Vercel preview deployments to connect too. Redeploy after changing it.
-6. Copy the Vercel production origin (for example,
-   `https://durable-inspector.vercel.app`) into Render's `CORS_ORIGINS` environment
-   variable. Use only origins you control; for multiple origins, separate them with
-   commas. Save and redeploy `durable-api`.
-7. In Render, open the `durable-api` environment settings and copy its generated
-   `API_TOKEN` into the inspector's **API token** control. Do not put this secret in a
-   Vercel environment variable or commit it to the repository. The inspector keeps it
-   in browser memory for that tab.
-8. Confirm `/health` on the Render API reports healthy, then submit a synthetic invoice
-   in the Vercel UI, complete its approval, and check the Invoices page and run timeline.
+1. Create a free Neon project for this demo.
+2. Copy the **pooled** connection string for its main Postgres branch. Keep the
+   `sslmode=require` parameter. Treat the string as a password; never commit it or
+   paste it into chat.
 
-The API automatically allows Render's `RENDER_EXTERNAL_HOSTNAME`. If you attach a
-custom API domain, add that hostname to `API_ALLOWED_HOSTS` in Render. Set
-`CORS_ORIGINS` to the corresponding exact Vercel/custom UI origins; wildcard origins
-are not accepted. Vercel preview URLs are unique per deployment, so use the stable
-production domain for the normal demo, or add only specific preview origins you need.
+Neon Free currently includes 100 CU-hours and 1 GB of storage per project, scales
+compute to zero after 5 minutes, and has no uptime SLA. This can support a low-traffic
+portfolio demo, but it is not a production backup or availability plan. Check the
+current [Neon plan limits](https://neon.com/docs/introduction/plans).
 
-## Public demo access
+## Deploy the API and worker on Render
 
-The current API uses one shared bearer token and does not provide user accounts,
-roles, or tenant isolation. Keep the token private. The deployed UI can be public, but
-visitors cannot read or change runs unless they have that token. Do not give the shared
-token to public visitors or use this configuration for real invoices. A public
-interactive portfolio demo needs a separate demo access design with synthetic data
-and restricted permissions.
+1. In Render, choose **New → Blueprint**, connect this repository, select branch
+   `main`, and use the root `render.yaml`.
+2. During setup, provide the Neon pooled connection string when Render prompts for
+   `DATABASE_URL`. The Blueprint generates `API_TOKEN` automatically.
+3. Confirm the only Render resource is `durable-api` on the **Free** plan. It runs the
+   API and durable worker together and applies database migrations before startup.
+   Render does not offer free background-worker instances, so the combined process
+   keeps both parts on the free web-service plan.
+4. After the service deploys, copy its public `https://…onrender.com` URL.
 
-## What the Blueprint provisions
+Render Free web services sleep after 15 minutes without inbound traffic and may take
+about a minute to wake. While asleep, the worker stops; queued work remains in
+Postgres and can be retried after the service wakes. Keep demo workflows short and
+expect a cold-start delay. Review [Render's free-tier limits](https://render.com/docs/free)
+and keep usage within the included allowance.
 
-- `durable-api`: authenticated Hono API, public `/health` only without a token.
-- `durable-worker`: background workflow executor, with graceful shutdown enabled.
-- `durable-db`: private Render Postgres database. Both services apply migrations at
-  startup; the migration runner's PostgreSQL advisory lock serializes concurrent runs.
-- Both services load the same `workflows/index.mjs` module and invoice threshold.
+## Deploy the UI on Vercel
 
-No Vercel or Render account details or deployment credentials are stored in this repo.
+1. Import the same Git repository into your personal Vercel Hobby account. Hobby is
+   free for personal, non-commercial projects; don't use this setup for a commercial
+   service. See [Vercel Hobby limits](https://vercel.com/docs/plans/hobby).
+2. Set **Root Directory** to the repository root and leave access to files outside
+   that directory enabled. The checked-in `vercel.json` contains the build settings.
+3. In Project Settings → Environment Variables, set `VITE_API_BASE` to the Render API
+   URL, with no trailing slash, for Production. Set it for Preview too only if you
+   intend to test preview deployments against the demo API.
+4. Copy Vercel's stable production origin, such as
+   `https://your-project.vercel.app`, into Render's `CORS_ORIGINS` setting. Save and
+   redeploy the Render service.
+5. Open the Vercel site. For the current private operator workflow, enter the Render
+   `API_TOKEN` in the dashboard's token control. The token stays in browser memory for
+   that tab. Never put it in Vercel as a `VITE_*` variable; Vite bundles those values
+   into client code.
+
+Vercel environment-variable changes apply to new deployments. Redeploy after setting
+`VITE_API_BASE`. No custom domain is needed for the first demo.
+
+## Smoke-check the hosted demo
+
+1. Open `https://<render-service>.onrender.com/health`; it should return healthy JSON.
+   The first request after idle may need about a minute to wake the service.
+2. Open the Vercel URL, enter the API token, and submit a synthetic invoice.
+3. Complete its approval, then confirm the run timeline and Invoices page show the
+   saved result.
+
+## Important access boundary
+
+This API uses one shared bearer token, not user accounts, roles, or tenant isolation.
+Keep it private; visitors cannot read or change runs without it. The public site URL
+alone does not make the data public. A public interactive demo needs a restricted demo
+gateway with synthetic-only data before exposing writes. Never use real invoices or
+production credentials here.
+
+## Free-tier limits
+
+- Free plans can sleep, pause at quotas, restart, or have outages; this is a portfolio
+  demo, not a production SLA or a place to store important data.
+- Render's free Postgres is intentionally not used because it expires after 30 days.
+  Neon Free avoids that Render expiration, but has limited compute and storage and no
+  uptime SLA.
+- Neon Free has a short restore window, not a tested off-site backup plan.
+- Check the current provider limits before deployment because free-tier rules can
+  change.
+
+No provider credentials or database connection strings are stored in this repository.

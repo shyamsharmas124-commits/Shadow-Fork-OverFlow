@@ -2,9 +2,9 @@ services:
   - type: web
     name: durable-api
     runtime: node
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @durable/engine build && pnpm --filter @durable/api build
-    startCommand: pnpm migrate && pnpm --filter @durable/api start
+    startCommand: pnpm migrate && pnpm --filter @durable/api start:all
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
@@ -21,24 +21,10 @@ services:
         value: workflows/index.mjs
       - key: INVOICE_APPROVAL_THRESHOLD
         value: "1000"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: durable-db
-          property: connectionString
-
-  - type: worker
-    name: durable-worker
-    runtime: node
-    plan: 0.5c-512mb
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @durable/engine build && pnpm --filter @durable/api build
-    startCommand: pnpm migrate && pnpm --filter @durable/api worker
-    envVars:
-      - key: NODE_VERSION
-        value: 24.22.1
-      - key: WORKFLOWS_MODULE
-        value: workflows/index.mjs
-      - key: INVOICE_APPROVAL_THRESHOLD
-        value: "1000"
+      - key: PGPOOL_MAX
+        value: "5"
+      - key: PGCONNECT_TIMEOUT_MS
+        value: "20000"
       - key: WORKER_POLL_INTERVAL_MS
         value: "1000"
       - key: WORKER_LEASE_DURATION_MS
@@ -46,13 +32,4 @@ services:
       - key: WORKER_HEARTBEAT_INTERVAL_MS
         value: "5000"
       - key: DATABASE_URL
-        fromDatabase:
-          name: durable-db
-          property: connectionString
-
-databases:
-  - name: durable-db
-    databaseName: durable
-    user: durable
-    plan: 0.1c-256mb
-    ipAllowList: []
+        sync: false
