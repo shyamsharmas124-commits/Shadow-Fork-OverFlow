@@ -3,7 +3,7 @@ services:
     name: durable-api
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @durable/engine build && pnpm --filter @durable/api build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @durable/engine build && pnpm --filter @durable/api build
     startCommand: pnpm migrate && pnpm --filter @durable/api start:all
     healthCheckPath: /health
     envVars:
