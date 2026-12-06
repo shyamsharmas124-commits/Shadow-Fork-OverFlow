@@ -648,14 +648,20 @@ test.describe("Design Rules & Strict Aesthetics Enforcement", () => {
     }
 
     for (const theme of ["light", "dark"] as const) {
-      // Surface 1: Run List (no primary action)
+      // Surface 1: Run List (primary action is New invoice review)
       await page.goto("http://localhost:5173");
       await applyTheme(theme);
       await page.waitForSelector('[data-testid="run-list-view"]');
+      const newInvoiceReviewBtn = page.locator('[data-testid="new-invoice-review-btn"]');
+      await expect(newInvoiceReviewBtn).toBeVisible();
+      await expect(newInvoiceReviewBtn).toHaveCSS(
+        "background-color",
+        theme === "dark" ? "rgb(196, 69, 39)" : "rgb(184, 58, 27)",
+      );
       expect(
         await countPaprikaAccentElements(),
-        `Run List (${theme}) has no primary accent button`,
-      ).toBe(0);
+        `Run List (${theme}) must have exactly 1 Paprika accent element`,
+      ).toBe(1);
 
       // Surface 2: Run Detail (primary action is Fork Run button)
       const runRow = page.locator(`[data-testid="run-row-${testRunId}"]`);
