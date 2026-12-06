@@ -1,7 +1,9 @@
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Engine } from "@durable/engine";
 import type { Pool } from "pg";
+
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export async function registerConfiguredWorkflows(
   engine: Engine,
@@ -16,9 +18,10 @@ export async function registerConfiguredWorkflows(
     return [];
   }
 
-  const resolved = path.isAbsolute(workflowsModule)
-    ? pathToFileURL(workflowsModule).href
-    : pathToFileURL(path.resolve(workflowsModule)).href;
+  const modulePath = path.isAbsolute(workflowsModule)
+    ? workflowsModule
+    : path.resolve(repositoryRoot, workflowsModule);
+  const resolved = pathToFileURL(modulePath).href;
   const mod = (await import(resolved)) as {
     registerWorkflows?: (e: Engine, p: Pool) => Promise<void> | void;
     default?: (e: Engine, p: Pool) => Promise<void> | void;
